@@ -10,6 +10,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Windows runner 的默认控制台代码页是 cp1252，而本项目的输出与报告是中文。
+# 不设这两项，`python -m spectra_core.cli summary` 会在 print 阶段抛
+# UnicodeEncodeError（本地中文 Windows 是 cp936，不会复现）。
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 jobs:
   core:
     name: core / ${{ matrix.os }} / py${{ matrix.python }}

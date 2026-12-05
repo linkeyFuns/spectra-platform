@@ -74,6 +74,10 @@ spectra find --db spectra_index.db --min 600 --max 700
 
 不用 `spectra` 这个入口也行，`python -m spectra_core.cli <子命令>` 完全等价。
 
+> 控制台不是 UTF-8 的 Windows（例如英文版系统，代码页 cp1252）请先
+> `set PYTHONUTF8=1`。项目的输出与报告是中文，cp1252 下会在 print 阶段抛
+> `UnicodeEncodeError`。中文 Windows（cp936）不受影响。
+
 ---
 
 ## 能读什么（不用改代码）
