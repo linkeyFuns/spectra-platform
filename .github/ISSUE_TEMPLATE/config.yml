@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问题先看文档
+    url: https://github.com/linkeyFuns/spectra-platform/blob/main/docs/%E5%BF%AB%E9%80%9F%E4%B8%8A%E6%89%8B.md
+    about: 安装、命令、产物、界面与常见问题都在《快速上手》里。

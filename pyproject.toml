@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spectra-platform"
+# 与 VERSION 首行保持一致；CI 有一项检查专门比对两者
+version = "0.21.0"
+description = "仪器无关的光谱后处理平台：导入 → 配方处理 → 数据表 / 图 / 一页报告"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "LinkeyFun" }]
+keywords = [
+    "spectroscopy",
+    "spectrum",
+    "peak-finding",
+    "data-reduction",
+    "plasma",
+    "OES",
+    "HiPIMS",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+# 出图（PNG/PDF）。没有它时全链路照常跑，图的位置写"未安装 matplotlib，已跳过出图"。
+plot = ["matplotlib>=3.7"]
+# 读 Excel（xlsx）。没有它时 xlsx 文件只做 F4 存档。
+xlsx = ["openpyxl>=3.1"]
+# 福伊格特线形与最小二乘拟合。
+fit = ["scipy>=1.10"]
+all = [
+    "matplotlib>=3.7",
+    "openpyxl>=3.1",
+    "scipy>=1.10",
+]
+
+[project.urls]
+Homepage = "https://github.com/linkeyFuns/spectra-platform"
+Issues = "https://github.com/linkeyFuns/spectra-platform/issues"
+Changelog = "https://github.com/linkeyFuns/spectra-platform/blob/main/CHANGELOG.md"
+
+[project.scripts]
+spectra = "spectra_core.cli:main"
+
+[tool.setuptools.packages.find]
+# adapters 是插件式解析器的落点，必须一起装；plugins/ recipes/ 等是数据目录，
+# 不走包发现（editable 安装时原地读取，见 README「安装」一节的路径说明）。
+include = ["spectra_core*", "spectra_ui*", "adapters*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+exclude = ["env", "wheelhouse", "dist/out", "poc"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+# 仓库的验收不走 pytest，而是 poc/ 下的分阶段脚本 + dist/selftest.py。
+# 这里只给想用 pytest 收集的人一个约定。
+testpaths = ["poc"]

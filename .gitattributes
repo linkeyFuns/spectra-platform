@@ -1,0 +1,20 @@
+# 仓库内统一 LF；Windows 批处理单独用 CRLF。
+# 这个仓库以 Python 为主，.bat 只出现在 dist/bin/ 与少数启动脚本里。
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制，不做行尾转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary
+*.db binary
+*.zip binary
+*.whl binary
+*.ttf binary
+
+# 语言统计：poc/ 是验收脚本，仍然算 Python
+*.py linguist-language=Python

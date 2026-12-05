@@ -1,0 +1,24 @@
+# 光谱平台 · 依赖冻结清单
+# 生成时间：2026-11-12 19:07 (GMT+8)，2026-12-05 修订注释
+# 生成方式：uv pip freeze（从平台专属虚拟环境导出）
+# 用途：配合 Release 附带的 wheelhouse 离线重建环境；wheelhouse 体积约 67 MB，
+#       不随仓库分发，需从 Releases 页面下载。
+# 约束：只装进本项目自己的虚拟环境，不装全局 Python，不改系统 site-packages。
+# 重建命令（离线）：
+#   uv venv env --python 3.13
+#   uv pip install --python env/Scripts/python.exe --offline --no-index \
+#       --find-links <解压后的>/wheelhouse -r requirements.lock.txt
+contourpy==1.4.0
+cycler==0.12.1
+et_xmlfile==2.0.0
+fonttools==4.68.0
+kiwisolver==1.5.1
+matplotlib==3.11.1
+numpy==2.5.3
+openpyxl==3.1.5
+packaging==26.3
+pillow==13.0.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+scipy==1.18.1
+tzdata==2026.6

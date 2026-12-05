@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core / ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install (core only)
+        run: python -m pip install -e .
+
+      - name: Version sync (VERSION vs pyproject)
+        shell: bash
+        run: |
+          v=$(head -n1 VERSION | tr -d '\r' | tr -d '[:space:]')
+          p=$(grep -m1 '^version' pyproject.toml | sed -E 's/.*"(.*)".*/\1/')
+          echo "VERSION=$v  pyproject=$p"
+          if [ "$v" != "$p" ]; then
+            echo "::error::VERSION 首行与 pyproject.toml 的 version 不一致"
+            exit 1
+          fi
+
+      - name: Import smoke (registry loads)
+        run: python -m spectra_core.cli summary
+
+      - name: Run on synthetic sample
+        shell: bash
+        run: |
+          python -m spectra_core.cli run poc/_p2/in/raw/native.csv \
+            --out out_smoke --recipe standard_single
+          ls out_smoke
+          test -n "$(ls out_smoke/*.curves.csv 2>/dev/null)" || { echo "::error::没有产出 curves.csv"; exit 1; }
+          test -n "$(ls out_smoke/*.report.md 2>/dev/null)" || { echo "::error::没有产出 report.md"; exit 1; }
+
+      - name: Index smoke
+        run: |
+          python -m spectra_core.cli index build poc/_p2/in --db smoke.db
+          python -m spectra_core.cli index stats --db smoke.db
+
+  selftest:
+    name: selftest / windows / py${{ matrix.python }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install (all extras)
+        run: python -m pip install -e ".[all]"
+
+      - name: Selftest (69 checks)
+        run: python dist/selftest.py

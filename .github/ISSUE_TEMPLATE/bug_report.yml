@@ -1,0 +1,75 @@
+name: 缺陷报告
+description: 结果不对、程序崩溃、产物缺失
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先说清三件事：**输入是什么、期望是什么、实际是什么**。
+
+        如果涉及数值差异，请附上 `*.report.md` 里的「保真度」与「σ 来源」两节。
+        没有这两项无法判断是代码问题还是口径问题——这个项目里两者经常长得一样。
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际现象
+      description: 具体到数值或文件名，不要写"结果不对"
+      placeholder: 例如：546.07 nm 处的峰位报成 546.31，偏差 0.24 nm
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+      description: 你依据什么认为应该是这个值
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现命令
+      description: 直接贴完整命令，包含配方名、出图样式、输入文件形态
+      render: shell
+      placeholder: |
+        python -m spectra_core.cli run sample.csv --out out --recipe standard_single
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: VERSION 首行，或 `python -m spectra_core.cli summary` 的输出
+      placeholder: "0.21.0"
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: 操作系统 + Python 版本 + 装了哪些 extras（plot / xlsx / fit）
+      placeholder: Windows 11 + Python 3.13 + all
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: 报告关键行
+      description: 贴 `*.report.md` 的保真度、σ 来源、被禁能力三节
+      render: markdown
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 自查
+      options:
+        - label: 已确认用的是最新 main 分支
+          required: false
+        - label: 没有贴未发表的实验数据（已换成合成样例或脱敏片段）
+          required: true

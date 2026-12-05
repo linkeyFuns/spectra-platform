@@ -1,0 +1,58 @@
+name: 功能建议
+description: 新的格式、算子、配方、出图样式或工作流
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个项目对"新增能力"有一条硬门槛：**新能力必须能说清它在什么条件下失效**。
+        没有失效边界的算法不进核心，最多作为插件示例。
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 属于哪一类
+      options:
+        - 新的输入格式（适配器 / 模板）
+        - 新的处理步骤（算子 / 配方）
+        - 新的出图样式
+        - 索引与检索
+        - 界面
+        - 文档
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的实际问题
+      description: 描述场景，不要直接给实现方案。说明现在是怎么绕过去的
+    validations:
+      required: true
+
+  - type: textarea
+    id: data
+    attributes:
+      label: 数据形态
+      description: |
+        如果涉及新格式，贴前 10 行（可脱敏）。没有真实样例的格式支持不做——
+        凭想象写的解析器在遇到真实文件时一定出问题。
+      render: text
+
+  - type: textarea
+    id: limits
+    attributes:
+      label: 它在什么条件下会失效
+      description: 这一项必填。写不出来通常意味着还没想清楚
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 自查
+      options:
+        - label: 我确认这不是"看起来能算但缺乏依据"的方法
+          required: true

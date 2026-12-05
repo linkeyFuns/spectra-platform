@@ -1,0 +1,37 @@
+{
+ "name": "vendor_v2",
+ "version": "1",
+ "priority": 200,
+ "detect": {
+  "comment_prefix": "#",
+  "header_contains": [
+   "wl_nm",
+   "quality"
+  ]
+ },
+ "columns": {
+  "wl_nm": {
+   "role": "axis",
+   "quantity": "wavelength",
+   "unit": "nm"
+  },
+  "signal": {
+   "role": "measure",
+   "quantity": "intensity",
+   "unit": "a.u."
+  },
+  "quality": {
+   "role": "meta",
+   "quantity": "status",
+   "unit": "text"
+  }
+ },
+ "capabilities": [
+  "wavelength_axis",
+  "peak_detection"
+ ],
+ "semantic_tags": [
+  "spectrum"
+ ],
+ "fidelity_base": "F1"
+}
