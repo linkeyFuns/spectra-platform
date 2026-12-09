@@ -218,7 +218,8 @@ python dist/selftest.py          # 69 项，不依赖实验室数据、不联网
 python poc/p2_batch_acceptance.py    # 批处理：分组/断点续跑/并发一致
 python poc/p3_uncertainty_acceptance.py
 python poc/p10_fit_acceptance.py
-# ……p2 到 p17、s1 到 s4，每个脚本头部写明判据编号与复现命令
+# ……p2 到 p17（补充分支 p4b / p4c 在内）与 s1 / s2 / s2b / s4，
+# 每个脚本头部写明判据编号与复现命令
 ```
 
 验收脚本的共同纪律：**判据分开写，不合并成一句"通过"**。一条失败就是一条失败，
@@ -226,6 +227,23 @@ python poc/p10_fit_acceptance.py
 
 `poc/` 里的 `*_result.json` 是各阶段验收的实际输出，保留下来作为证据；
 其中的本机路径已替换为 `<REPO>` / `<HOME>` / `<TEMP>` 占位符。
+跑一遍验收会就地重写这批文件（含本机耗时与计数），所以跑完 `git status`
+会看到它们变脏——只想要回仓库里那份证据，`git checkout -- poc/*.json` 即可。
+
+### 需要现场数据的脚本
+
+p3 / p4 / p15 / s1 / s2b 与 s4 用的是现场采集快照，**不在仓库里**（仓库只读、
+只带合成样例）。给出数据的方式二选一：
+
+```bash
+set SPECTRA_REALDATA=D:\path\to\现场验证_SR430快照     # Windows
+export SPECTRA_REALDATA=/path/to/现场验证_SR430快照    # Linux / macOS
+# 或者把快照目录放到 <仓库>/../现场验证_SR430快照（拆分前的老位置）
+```
+
+定位口径只有一份实现：`poc/_realdata.py`。没有数据时这些脚本**跳过真实数据组、
+不崩、也不把它算成通过**（p3 / p15 打印 `[SKIP]`，p4 / s1 / s2b 以退出码 3 收尾）；
+s4 的回滚演练另需《新旧Al靶光谱对比》工作簿，缺了以退出码 2 收尾。
 
 ---
 

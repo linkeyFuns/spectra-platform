@@ -263,7 +263,7 @@ def main(argv=None):
         dt = time.time() - t1
         check('运行中 state 不被阻塞（<0.8s）', code == 200 and dt < 0.8,
               '%.2fs，busy=%s' % (dt, (st2 or {}).get('busy')))
-        check('运行中页面拿到进度', bool((st2 or {}).get('job')), 
+        check('运行中页面拿到进度', bool((st2 or {}).get('job')),
               str((st2 or {}).get('job', {}).get('phase')))
 
         code, busy = c.pjs('/api/run', {'paths': many, 'recipe': 'standard_single'})

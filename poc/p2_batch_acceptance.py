@@ -57,7 +57,7 @@ def _spectrum(n=300, x0=400.0, dx=0.5):
 
 
 def build_input(d):
-    """造一个\"什么都有\"的目录：真实数据 + 三种外部来源 + 三种无法解析的。"""
+    """造一个「什么都有」的目录：真实数据 + 三种外部来源 + 三种无法解析的。"""
     os.makedirs(os.path.join(d, 'sub'), exist_ok=True)
     os.makedirs(os.path.join(d, 'raw'), exist_ok=True)
     data = _spectrum()
@@ -274,7 +274,11 @@ def main():
     # 原 unsupported 会被自动重试，不需要人记住 `--no-resume`。
     tpl_dir = os.path.join(WORK, 'templates')
     shutil.copytree(os.path.join(ROOT, 'templates'), tpl_dir)
-    with open(os.path.join(tpl_dir, 'vendor_v2.json'), 'w', encoding='utf-8') as f:
+    # 注意：WORK 就是 poc/_p2，而这里的模板与输入样例都是入库的样品文件。
+    # 写出时必须用 LF（newline='\n'），否则每次跑验收都把仓库里的夹具改成
+    # CRLF，git status 永远脏一条——内容没变，符变了一样算脏。
+    with open(os.path.join(tpl_dir, 'vendor_v2.json'), 'w', encoding='utf-8',
+              newline='\n') as f:
         json.dump({
             'name': 'vendor_v2', 'version': '1', 'priority': 200,
             'detect': {'comment_prefix': '#',
@@ -316,7 +320,7 @@ def main():
            'regression_run': s6,
            'inputs': {os.path.basename(k): v for k, v in files.items()},
            'artifact_dir': out1}
-    with open(os.path.join(HERE, 'p2_result.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(HERE, 'p2_result.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print('-' * 46)
     print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))

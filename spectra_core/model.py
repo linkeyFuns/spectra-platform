@@ -9,10 +9,10 @@ PoC-1/2/3/6 的分级启发式只是阶段性验证资产，不得作为产品�
   - 未知 ≠ 0：缺失语义显式区分。
   - 原始不可变：本文件只描述对象，不写任何采集目录文件。
 """
-from dataclasses import dataclass, field, asdict
 import hashlib
 import os
 import time
+from dataclasses import asdict, dataclass, field
 
 SCHEMA_VERSION = 'spectra-object/1'
 
@@ -109,7 +109,7 @@ class DataObject:
         """对象的全部可用能力（对象级与质量级合并，去重）。
 
         能力在对象与 Quality 两处镜像存放，历史原因如此；判定只走这一个出口，
-        避免出现\"同一规则两份实现\"。
+        避免出现「同一规则两份实现」。
         """
         return set(self.capabilities) | set(self.quality.capabilities)
 

@@ -2,7 +2,7 @@
 """S2b 能力协商与算子前置拒绝验收（只读真实文件）。
 
 验证四件事，全部用现场真实文件：
-  1. 能力标注器把文件头里的自由文本升级为结构化的\"被禁能力\"；
+  1. 能力标注器把文件头里的自由文本升级为结构化的「被禁能力」；
   2. 算子前置拒绝：被禁能力 → FORBIDDEN_BY_LIMITATION（带理由与证据）；
   3. 缺能力 → MISSING_CAPABILITY（不是同一条诊断，不混为一谈）；
   4. 配方 preflight 在**执行任何算子之前**给出计划级结论；BatchRunner 区分
@@ -27,7 +27,12 @@ from spectra_core.operators.contract import BatchRunner             # noqa: E402
 from spectra_core.operators import builtin_operators                # noqa: E402
 
 ROOT = os.path.dirname(PLATFORM)
-SNAP = os.path.join(ROOT, '现场验证_SR430快照')
+sys.path.insert(0, HERE)
+
+from _realdata import hint as realdata_hint, resolve as _resolve    # noqa: E402
+
+# 本脚本四条判据全部落在现场真实文件上，没有快照就整体跳过（退出码 3 = 跳过）。
+SNAP, HAVE_SNAP = _resolve(PLATFORM)
 FILES = {
     'G01': os.path.join(SNAP, 'spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv'),
     'G03': os.path.join(SNAP, 'timescan_20261008_132847_ts132836.csv'),
@@ -71,6 +76,10 @@ def sha(path):
 
 
 def main():
+    if not HAVE_SNAP:
+        print(realdata_hint(PLATFORM))
+        print('all_passed = SKIPPED（真实数据快照未提供）')
+        return 3
     before = {k: sha(p) for k, p in FILES.items()}
     checks = {}
 

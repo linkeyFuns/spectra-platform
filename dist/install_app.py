@@ -315,7 +315,7 @@ def install(args):
         print('  自检…')
         r = subprocess.run([py, 'selftest.py'], cwd=target, capture_output=True,
                            text=True, errors='replace')
-        tail = [l for l in (r.stdout or '').strip().splitlines() if l.strip()]
+        tail = [ln for ln in (r.stdout or '').strip().splitlines() if ln.strip()]
         print('  %s' % (tail[-1] if tail else '（无输出，rc=%d）' % r.returncode))
 
     print('')

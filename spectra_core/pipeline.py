@@ -10,16 +10,28 @@ import hashlib
 import math
 import os
 import re
-import time
 
 from .grid import gaps
-from .table_parts import sniff_delimiter, split_row
-from .model import (Axis, Measure, Provenance, Quality, new_object,
-                    sha256_file, Diagnostic, SCHEMA_VERSION)
+from .model import (
+    SCHEMA_VERSION,
+    Axis,
+    Measure,
+    Provenance,
+    new_object,
+    sha256_file,
+)
 from .registry import Registry
-from .uncertainty import (SEM_NATIVE, SEM_NONE, SEM_POISSON, audit,
-                          dwell_from, normalise, poisson_sigma)
 from .store import ObjectStore, empty_for
+from .table_parts import sniff_delimiter, split_row
+from .uncertainty import (
+    SEM_NATIVE,
+    SEM_NONE,
+    SEM_POISSON,
+    audit,
+    dwell_from,
+    normalise,
+    poisson_sigma,
+)
 
 STATUS_RE = re.compile(r'_(?:aborted|terminated|incomplete|fail\d*)(?:-\d+)?_')
 STAMP_RE = re.compile(r'_(?:\d{14}|\d{8}_\d{4,6})(?:_|\.)')
@@ -308,7 +320,7 @@ def _match_condition(cond, text, segment_count):
 
 
 def apply_limitations(ctx, draft, obj, rules):
-    """能力标注器：按声明式规则把\"被禁能力\"挂到对象上。
+    """能力标注器：按声明式规则把「被禁能力」挂到对象上。
 
     规则来自 rules/*.json，新增一条限制不改核心。只标注、不删数据：
     对象仍然可检索、可看图、可做允许的算子；被禁能力只在算子执行前拦截。

@@ -23,7 +23,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SNAP = os.path.join(ROOT, u'现场验证_SR430快照')
+sys.path.insert(0, HERE)
+
+from _realdata import resolve as _resolve                        # noqa: E402
+
+# 快照定位口径见 _realdata.py：环境变量 SPECTRA_REALDATA 优先，其次老位置。
+SNAP, HAVE_SNAP = _resolve(os.path.dirname(HERE))
 
 KINDS = ('spectrum', 'timescan', 'monitor', 'darkbase', 'darkscan',
          'wlcal', 'hgcheck', 'discscan')
@@ -256,7 +261,7 @@ def main():
         ],
     }
     with open(os.path.join(HERE, 'poc2_result.json'), 'w',
-              encoding='utf-8') as f:
+              encoding='utf-8', newline='\n') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({
         'status': out['status'],

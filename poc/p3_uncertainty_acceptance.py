@@ -28,7 +28,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLATFORM = os.path.dirname(HERE)
 ROOT = os.path.dirname(PLATFORM)
 sys.path.insert(0, PLATFORM)
+sys.path.insert(0, HERE)
 
+from _realdata import resolve as _resolve                            # noqa: E402
 from spectra_core import Pipeline                                    # noqa: E402
 from spectra_core.operators.contract import OperatorError            # noqa: E402
 from spectra_core.registry import Registry                           # noqa: E402
@@ -36,13 +38,21 @@ from spectra_core.uncertainty import (SEM_EMPIRICAL, SEM_NONE,       # noqa: E40
                                       SEM_POISSON, audit, count_likeness,
                                       dwell_from, empirical_sigma)
 
-SNAP = os.path.join(ROOT, u'现场验证_SR430快照')
+# 真实数据判据（A4/B/C 组）需要现场快照；定位口径见 poc/_realdata.py。
+SNAP, HAVE_SNAP = _resolve(PLATFORM)
 CHECKS = []
 
 
 def add(name, ok, detail=''):
     CHECKS.append({'check': name, 'ok': bool(ok), 'detail': str(detail)})
     print('[%s] %-46s %s' % ('PASS' if ok else 'FAIL', name, detail))
+
+
+def skip(name, detail=u'真实数据快照未提供'):
+    """跳过项单独记状态：既不算通过，也不算失败（跳过 ≠ 通过）。"""
+    CHECKS.append({'check': name, 'ok': None, 'skip': True,
+                   'detail': str(detail)})
+    print('[SKIP] %-46s %s' % (name, detail))
 
 
 def write_series(path, values, x0=400.0, dx=0.5, with_counts=True):
@@ -124,74 +134,83 @@ def main():
     add('A3 无 σ 且点数不足 → 找峰拒绝',
         refused and code == 'NO_UNCERTAINTY', 'refused=%s code=%s' % (refused, code))
 
-    # ---------- A4 原生 σ 列不被覆盖 ----------
-    real = os.path.join(SNAP, 'spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv')
-    o4, _ = pipe.import_file(real)
-    native_before = list(o4.measures[0].sigma[:5])
-    from spectra_core.operators.cleaning import SigmaFromCounts        # noqa: E402
-    o4b = SigmaFromCounts().apply(o4)
-    same = o4b.measures[0].sigma[:5] == native_before
-    add('A4 原生 σ 不被重建覆盖',
-        o4.quality.sigma_origin == 'native' and same,
-        'origin=%s unchanged=%s' % (o4.quality.sigma_origin, same))
+    # 以下判据全部依赖现场快照；没有数据就整段跳过，不给"看起来通过"的假象。
+    if not HAVE_SNAP:
+        for _name in ('A4 原生 σ 不被重建覆盖',
+                      'B1 真实文件 σ 与 cps/√N 逐点一致',
+                      'B2 反解积分时间与文件头一致',
+                      'C1 时间轴不误报 σ 偏小',
+                      'C2 点数不足不报'):
+            skip(_name)
+    else:
+        # ---------- A4 原生 σ 列不被覆盖 ----------
+        real = os.path.join(SNAP, 'spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv')
+        o4, _ = pipe.import_file(real)
+        native_before = list(o4.measures[0].sigma[:5])
+        from spectra_core.operators.cleaning import SigmaFromCounts        # noqa: E402
+        o4b = SigmaFromCounts().apply(o4)
+        same = o4b.measures[0].sigma[:5] == native_before
+        add('A4 原生 σ 不被重建覆盖',
+            o4.quality.sigma_origin == 'native' and same,
+            'origin=%s unchanged=%s' % (o4.quality.sigma_origin, same))
 
-    # ---------- B1 真实文件：σ 与 cps/√N 独立复算一致 ----------
-    worst, n_checked = 0.0, 0
-    for name in ('spectrum_20260923_1932_hwtest.csv',
-                 'timescan_20261008_132847_ts132836.csv',
-                 'discscan_dclv-0.006to0.004V_step0.001V_nrec3_aborted_20261029104716.csv',
-                 'discscan_dclv-0.006to0.004V_step0.001V_nrec3_fail1_20261029104746.csv'):
-        path = os.path.join(SNAP, name)
-        if not os.path.isfile(path):
-            continue
-        obj, _ = pipe.import_file(path)
-        cols = _raw_cols(path)
-        for m in obj.measures:
-            if m.sigma_origin != SEM_POISSON or not m.sigma:
+        # ---------- B1 真实文件：σ 与 cps/√N 独立复算一致 ----------
+        worst, n_checked = 0.0, 0
+        for name in ('spectrum_20260923_1932_hwtest.csv',
+                     'timescan_20261008_132847_ts132836.csv',
+                     'discscan_dclv-0.006to0.004V_step0.001V_nrec3_aborted_20261029104716.csv',
+                     'discscan_dclv-0.006to0.004V_step0.001V_nrec3_fail1_20261029104746.csv'):
+            path = os.path.join(SNAP, name)
+            if not os.path.isfile(path):
                 continue
-            vals, cnt = cols.get('cps') or [], cols.get('total_counts') or []
-            for s, v, n in zip(m.sigma, vals, cnt):
-                try:
-                    fv, fn = float(v), float(n)
-                except (TypeError, ValueError):
+            obj, _ = pipe.import_file(path)
+            cols = _raw_cols(path)
+            for m in obj.measures:
+                if m.sigma_origin != SEM_POISSON or not m.sigma:
                     continue
-                if fn <= 0 or fv == 0:
-                    continue
-                exp = fv / math.sqrt(fn)
-                worst = max(worst, abs(s - exp) / abs(exp))
-            n_checked += 1
-    add('B1 真实文件 σ 与 cps/√N 逐点一致',
-        n_checked >= 3 and worst < 1e-9,
-        'files=%d max_rel_err=%.2e' % (n_checked, worst))
+                vals, cnt = cols.get('cps') or [], cols.get('total_counts') or []
+                for s, v, n in zip(m.sigma, vals, cnt):
+                    try:
+                        fv, fn = float(v), float(n)
+                    except (TypeError, ValueError):
+                        continue
+                    if fn <= 0 or fv == 0:
+                        continue
+                    exp = fv / math.sqrt(fn)
+                    worst = max(worst, abs(s - exp) / abs(exp))
+                n_checked += 1
+        add('B1 真实文件 σ 与 cps/√N 逐点一致',
+            n_checked >= 3 and worst < 1e-9,
+            'files=%d max_rel_err=%.2e' % (n_checked, worst))
 
-    # ---------- B2 从数据反解积分时间 ≈ 文件头声明 ----------
-    dw = {}
-    for name, declared in (('spectrum_20260923_1932_hwtest.csv', 1.34216),
-                           ('spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv',
-                            0.335544)):
-        path = os.path.join(SNAP, name)
-        cols = _raw_cols(path)
-        vals = [float(v) for v in cols.get('cps') or []]
-        cnt = [float(v) for v in cols.get('total_counts') or []]
-        t, spread = dwell_from(cnt, vals)
-        dw[name] = (t, spread, declared)
-    ok_b2 = all(t is not None and abs(t - d) / d < 0.01 for t, _s, d in dw.values())
-    add('B2 反解积分时间与文件头一致',
-        ok_b2, '; '.join('%s T=%.4fs vs 声明%.4fs' % (k[:12], v[0], v[2])
-                         for k, v in dw.items()))
+        # ---------- B2 从数据反解积分时间 ≈ 文件头声明 ----------
+        dw = {}
+        for name, declared in (('spectrum_20260923_1932_hwtest.csv', 1.34216),
+                               ('spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv',
+                                0.335544)):
+            path = os.path.join(SNAP, name)
+            cols = _raw_cols(path)
+            vals = [float(v) for v in cols.get('cps') or []]
+            cnt = [float(v) for v in cols.get('total_counts') or []]
+            t, spread = dwell_from(cnt, vals)
+            dw[name] = (t, spread, declared)
+        ok_b2 = all(t is not None and abs(t - d) / d < 0.01 for t, _s, d in dw.values())
+        add('B2 反解积分时间与文件头一致',
+            ok_b2, '; '.join('%s T=%.4fs vs 声明%.4fs' % (k[:12], v[0], v[2])
+                             for k, v in dw.items()))
 
-    # ---------- C1 时间轴不报 understated ----------
-    ts = os.path.join(SNAP, 'timescan_20261008_132847_ts132836.csv')
-    o5, _ = pipe.import_file(ts)
-    rep5 = o5.extensions.get('uncertainty', {}).get('cps', {})
-    add('C1 时间轴不误报 σ 偏小',
-        rep5.get('verdict') in ('source_variation', 'unknown'),
-        'verdict=%s ratio=%s' % (rep5.get('verdict'), rep5.get('ratio')))
+        # ---------- C1 时间轴不报 understated ----------
+        ts = os.path.join(SNAP, 'timescan_20261008_132847_ts132836.csv')
+        o5, _ = pipe.import_file(ts)
+        rep5 = o5.extensions.get('uncertainty', {}).get('cps', {})
+        add('C1 时间轴不误报 σ 偏小',
+            rep5.get('verdict') in ('source_variation', 'unknown'),
+            'verdict=%s ratio=%s' % (rep5.get('verdict'), rep5.get('ratio')))
 
-    # ---------- C2 点数不足不报 ----------
-    add('C2 点数不足不报',
-        rep5.get('ratio') is None or rep5.get('verdict') != 'understated',
-        'verdict=%s' % rep5.get('verdict'))
+        # ---------- C2 点数不足不报 ----------
+        add('C2 点数不足不报',
+            rep5.get('ratio') is None or rep5.get('verdict') != 'understated',
+            'verdict=%s' % rep5.get('verdict'))
 
     # ---------- D1 峰表：噪声峰被滤、参考线覆盖不降 ----------
     xlsx = os.path.join(ROOT, '_tmp_peak',
@@ -209,16 +228,23 @@ def main():
         # 与改动前（461 条，多为噪声峰）比：应显著下降但仍抱得住真线
         add('D1b 噪声峰被滤掉（461 → 更少）',
             peaks_n < 200, 'peaks=%d（改前 461）' % peaks_n)
+    else:
+        # 这份对照工作簿也不在仓库里；缺了就明说，不让 D1 静默消失。
+        skip('D1 峰表噪声过滤', '对照工作簿未提供：%s' % xlsx)
 
     # ---------- 汇总 ----------
+    # 跳过项不进 all_passed：跳过不是通过，也不算失败。
+    n_skip = sum(1 for c in CHECKS if c.get('skip'))
     out = {'poc': 'P3 uncertainty semantics',
-           'all_passed': all(c['ok'] for c in CHECKS),
+           'all_passed': all(c['ok'] for c in CHECKS if not c.get('skip')),
+           'skipped': n_skip,
            'checks': CHECKS,
            'metrics': {'peaks_after': peaks_n}}
-    with open(os.path.join(HERE, 'p3_result.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(HERE, 'p3_result.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print('-' * 60)
-    print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))
+    print('all_passed = %s  (%d 项，跳过 %d)'
+          % (out['all_passed'], len(CHECKS), n_skip))
     return 0 if out['all_passed'] else 1
 
 

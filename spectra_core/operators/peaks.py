@@ -13,8 +13,7 @@ import statistics
 
 from ..grid import step_of
 from ..model import Axis, Measure
-from ..uncertainty import (SEM_EMPIRICAL, SEM_NONE, audit, empirical_sigma,
-                           noise_at, normalise)
+from ..uncertainty import SEM_EMPIRICAL, SEM_NONE, audit, empirical_sigma, noise_at, normalise
 from .contract import Operator, OperatorError, derive
 
 SIGMA_K = 3.0

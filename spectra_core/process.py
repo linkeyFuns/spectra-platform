@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """单文件处理：导入 → 跑配方 → 落盘。**CLI 单跑与批处理共用这一处实现。**
 
-为什么单独成模块：批处理最容易跑偏的地方就是\"又写一套落盘逻辑\"，于是单跑和
+为什么单独成模块：批处理最容易跑偏的地方就是「又写一套落盘逻辑」，于是单跑和
 批量在处理口径上分叉（同名覆盖规则、报告字段、出图降级各一套）。这里只留一份。
 
-失败分类（批处理据此分组汇总，绝不合并成一句\"失败\"）：
+失败分类（批处理据此分组汇总，绝不合并成一句「失败」）：
 
   ok          正常产出
   unsupported 能存档但没有可用解析器（F4）。**不是错误**——补一个解析器/模板后
@@ -39,7 +39,7 @@ def unique_stem(path, content_sha, outdir, label=None, used=None):
     """稳定且唯一：`名字__内容哈希前 8 位`。
 
     为什么不用 `名字-2/-3` 序号：序号依赖扫描顺序，加一个文件就会整体错位，
-    断点续跑时\"上次叫 Report-2 的产物\"这次对不上，只能全量重跑。
+    断点续跑时「上次叫 Report-2 的产物」这次对不上，只能全量重跑。
     内容哈希做后缀则与顺序无关——同一份内容永远是同一个产物名。
     """
     base = '%s__%s' % (safe_stem(path), (content_sha or '')[:8])
@@ -162,7 +162,7 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
                     measure=None, render_lock=None, plot_style=None,
                     dark=None, label=None):
     """对单个已导入对象跑配方并落盘；**从不抛异常**。"""
-    from . import report as report_mod2                     # noqa: F401
+    from . import report as report_mod2  # noqa: F401
     row = {'status': 'failed', 'code': None, 'message': '',
            'fidelity': None, 'outputs': [], 'object_id': None,
            'recipe_identity': None, 'notes': [], 'label': label}

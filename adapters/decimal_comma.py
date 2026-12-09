@@ -16,7 +16,7 @@ _PLATFORM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PLATFORM not in sys.path:
     sys.path.insert(0, _PLATFORM)
 
-from spectra_core.table_parts import parse_delimited            # noqa: E402
+from spectra_core.table_parts import parse_delimited  # noqa: E402
 
 TEMPLATE = 'decimal_comma_v1'
 _HEADER_WORDS = ('wavelength', 'wellenlaenge', 'lambda', u'波长')

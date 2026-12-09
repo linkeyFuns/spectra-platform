@@ -13,7 +13,8 @@
      每个 y_i 的系数 c_i 就是它的权重，var = Σ (c_i·σ_i)²（独立假设）。
   3. 轴有缺测段时按段分别积分再相加，并出诊断说明；**绝不跨段连线**。
 """
-from spectra_core.grid import segments as _segments, step_of as _step_of
+from spectra_core.grid import segments as _segments
+from spectra_core.grid import step_of as _step_of
 from spectra_core.model import Axis, Measure
 from spectra_core.operators.contract import Operator, OperatorError, derive
 

@@ -27,12 +27,14 @@ ROOT = os.path.dirname(PLATFORM)
 sys.path.insert(0, PLATFORM)
 sys.path.insert(0, HERE)
 
+from _realdata import hint as realdata_hint, resolve as _resolve   # noqa: E402
 from poc2_import_probe import digest_of, snapshot                    # noqa: E402
 from spectra_core import cli                                        # noqa: E402
 from spectra_core.index import Index                                # noqa: E402
 from spectra_core.query import Criteria                             # noqa: E402
 
-SNAP = os.path.join(ROOT, u'现场验证_SR430快照')
+# 本脚本整篇都在现场快照上做，没有快照就整体跳过（退出码 3 = 跳过，不是失败）。
+SNAP, HAVE_SNAP = _resolve(PLATFORM)
 RULES = os.path.join(PLATFORM, 'rules', 'index', 'derived_default.json')
 CHECKS = []
 
@@ -51,6 +53,10 @@ def _sql_ids(idx, sql, params=()):
 
 
 def main():
+    if not HAVE_SNAP:
+        print(realdata_hint(PLATFORM))
+        print('all_passed = SKIPPED（真实数据快照未提供）')
+        return 3
     tmp = tempfile.mkdtemp(prefix='spectra_p4_')
     db = os.path.join(tmp, 'snap.db')
     try:
@@ -88,9 +94,16 @@ def main():
             stat['objects'] == n_content,
             'objects=%d 内容去重=%d 重复路径=%d'
             % (stat['objects'], n_content, n_disk - n_content))
+        # 原来写死 conditions > 20000。那个数字是某一批数据的快照值，不是判据：
+        # 现场目录一增减文件，断言就在验"这批实验有没有再写东西"，而不是
+        # "条件有没有入库"。改成结构性判据——每个正式入册的对象都必须带来
+        # 至少一条条件（"有列头没内容"会得到 0），绝对量不设死。
         add('A4 条件入库（不是"有列头没内容"）',
-            stat['conditions'] > 20000,
-            'conditions=%d' % stat['conditions'])
+            stat['conditions'] >= max(1, stat['objects'])
+            and stat['objects'] > 0,
+            'conditions=%d objects=%d（均值 %.1f 条/对象）'
+            % (stat['conditions'], stat['objects'],
+               float(stat['conditions']) / max(1, stat['objects'])))
         keys = {r[0] for r in idx.db.execute('SELECT DISTINCT key FROM conditions')}
         add('A5 条件键是字段名，不是整句注释',
             all(' ' not in k for k in keys) and len(keys) >= 50,
@@ -259,7 +272,7 @@ def main():
                            'conditions': stat['conditions'], 'peaks': pk['peaks'],
                            'build_s': round(build_s, 2),
                            'db_bytes': os.path.getsize(db)}}
-        with open(os.path.join(HERE, 'p4_result.json'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(HERE, 'p4_result.json'), 'w', encoding='utf-8', newline='\n') as f:
             json.dump(out, f, ensure_ascii=False, indent=1)
         print('-' * 64)
         print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))

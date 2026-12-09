@@ -19,8 +19,13 @@ build/
 *.whl
 
 # ---- 运行时输出 ----
+# `--out` 的默认落点与各种临时产物目录：README 与 CI 都往 out/ 写，
+# 不忽略的话第一次跑完 git status 就被产物淹没。
+out/
+out_*/
 _ui_out/
-_work_realdata/_ui_out/
+_out*/
+_work_realdata/
 _tmp_selftest/
 *.db
 *.db-journal

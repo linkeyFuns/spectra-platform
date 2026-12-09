@@ -29,7 +29,7 @@ import sys
 from . import annotate
 from . import process as process_mod
 from .index import DEFAULT_DB, Index, iter_files, restore
-from .pipeline import Pipeline, RULES
+from .pipeline import RULES, Pipeline
 from .registry import Registry
 
 _SKIP_DIRS = {'__pycache__', '.git', '.idea', '.vscode'}
@@ -38,7 +38,7 @@ _SKIP_DIRS = {'__pycache__', '.git', '.idea', '.vscode'}
 def _collect(paths, skip_dirs=None):
     """展开输入路径。目录递归，跳过隐藏目录与缓存目录。
 
-    这个函数不认识任何\"光谱格式\"——输入是普通文件就是普通文件，能不能解析
+    这个函数不认识任何「光谱格式」——输入是普通文件就是普通文件，能不能解析
     由探测器决定。批处理因此可以放心指向一个混杂目录。
     """
     return iter_files(paths, skip_dirs)
@@ -155,8 +155,8 @@ def _darks(args):
 
 
 def _batch(args):
-    from .batch import run_batch
     from . import darks as darks_mod
+    from .batch import run_batch
     registry = Registry(plugin_dirs=getattr(args, 'plugin_dir', None))
     style, rc = _plot_style(args)
     if rc is not None:
@@ -174,7 +174,7 @@ def _batch(args):
         return 2
     print(json.dumps(result['summary'], ensure_ascii=False, indent=1))
     print(u'报告：%s' % result['files']['report'])
-    # 只有\"真错误\"才返回非零；blocked / unsupported 是数据属性，不是运行故障
+    # 只有「真错误」才返回非零；blocked / unsupported 是数据属性，不是运行故障
     return 0 if result['summary']['failed'] == 0 else 1
 
 

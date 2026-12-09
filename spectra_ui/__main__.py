@@ -30,9 +30,9 @@ _PLATFORM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PLATFORM not in sys.path:
     sys.path.insert(0, _PLATFORM)
 
-from spectra_ui import userdata                              # noqa: E402
-from spectra_ui.server import make_server, url_for           # noqa: E402
-from spectra_ui.session import Session                       # noqa: E402
+from spectra_ui import userdata  # noqa: E402
+from spectra_ui.server import make_server, url_for  # noqa: E402
+from spectra_ui.session import Session  # noqa: E402
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(_HERE, 'assets', 'app.ico')

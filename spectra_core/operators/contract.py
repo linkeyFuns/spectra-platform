@@ -161,7 +161,7 @@ class Recipe:
     def preflight(self, obj, registry):
         """空跑检查整条链的能力前置，不执行任何算子。
 
-        按算子声明的 produces/revokes 推演能力流，因此\"第 2 步依赖第 1 步产物\"
+        按算子声明的 produces/revokes 推演能力流，因此「第 2 步依赖第 1 步产物」
         不会被误判为缺能力。批处理可先对全部输入 preflight，一次性拿到计划级报告，
         再决定跑哪些（失败前移，不留下半成品）。
         """

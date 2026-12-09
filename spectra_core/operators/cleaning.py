@@ -20,10 +20,18 @@ try:
 except ImportError:                                  # 平台仍能只用标准库启动
     _np = None
 
-from ..grid import step_of as _grid_step, segments as _grid_segments
+from ..grid import segments as _grid_segments
+from ..grid import step_of as _grid_step
 from ..model import Axis, Measure
-from ..uncertainty import (SEM_EMPIRICAL, SEM_NONE, SEM_POISSON, audit,
-                           count_likeness, empirical_sigma, normalise)
+from ..uncertainty import (
+    SEM_EMPIRICAL,
+    SEM_NONE,
+    SEM_POISSON,
+    audit,
+    count_likeness,
+    empirical_sigma,
+    normalise,
+)
 from .contract import Operator, OperatorError, derive
 
 _NUMPY_HINT = (u'运行 bin\\INSTALL_OFFLINE.bat 装离线依赖（numpy 在 wheelhouse 里）')

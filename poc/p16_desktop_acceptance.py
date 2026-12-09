@@ -369,7 +369,7 @@ def main(argv=None):
         if not c['ok']:
             print(u'  FAIL %s  %s' % (c['name'], c['detail']))
     print('=' * 70)
-    with open(os.path.join(HERE, 'p16_result.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(HERE, 'p16_result.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump({'all_passed': ok == n, 'total': n, 'passed': ok,
                    'checks': ROWS}, f, ensure_ascii=False, indent=1)
     return 0 if ok == n else 1

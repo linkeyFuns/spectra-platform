@@ -49,7 +49,13 @@ from spectra_core.registry import Registry                             # noqa: E
 
 CHECKS = []
 TMP = tempfile.mkdtemp(prefix='p15_moments_')
-REAL = os.path.join(PLATFORM, '..', '现场验证_SR430快照',
+sys.path.insert(0, HERE)
+
+from _realdata import hint as realdata_hint, resolve as _resolve       # noqa: E402
+
+# E 组用现场宽扫谱；定位口径见 poc/_realdata.py，缺数据只跳过 E 组。
+_SNAP, HAVE_SNAP = _resolve(PLATFORM)
+REAL = os.path.join(_SNAP,
                     'spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv')
 
 WT, WB = 0.12, 0.24          # 顶宽 / 底宽：斜坡 0.06 nm
@@ -381,7 +387,8 @@ if os.path.exists(REAL):
               % (b['position'], b['mom_asym'],
                  '%.3f' % b['fwhm'] if b['fwhm'] else '—'))
 else:
-    add(u'E0 真实谱可读', False, u'找不到 %s' % REAL)
+    print(realdata_hint(PLATFORM))
+    note(u'E 组跳过', u'真实数据快照未提供（跳过 ≠ 通过）')
 
 # ---------------------------------------------------------------- 汇总
 print()
@@ -394,7 +401,7 @@ for c in CHECKS:
     if not c['ok']:
         print(u'  FAIL %s  %s' % (c['name'], c['detail']))
 print('=' * 70)
-with open(os.path.join(HERE, 'p15_result.json'), 'w', encoding='utf-8') as fh:
+with open(os.path.join(HERE, 'p15_result.json'), 'w', encoding='utf-8', newline='\n') as fh:
     json.dump({'all_passed': _ok == _n, 'total': _n, 'passed': _ok,
                'checks': CHECKS}, fh, ensure_ascii=False, indent=1)
 shutil.rmtree(TMP, ignore_errors=True)

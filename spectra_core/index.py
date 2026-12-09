@@ -25,7 +25,7 @@ import time
 from . import annotate
 from .grid import step_of
 from .model import sha256_file
-from .pipeline import Pipeline, read_context
+from .pipeline import Pipeline
 from .registry import Registry
 from .uncertainty import normalise
 
@@ -704,7 +704,6 @@ class Index:
             uniq.append((obj.id, k, v, s))
 
         ax0 = obj.axes[0] if obj.axes else None
-        m0 = obj.measures[0] if obj.measures else None
         steps = [step_of(a.values) for a in obj.axes if a.values]
         gaps = sum(len(a.missing_intervals or []) for a in obj.axes)
         text = ' '.join(obj.extensions.get('raw_header', {})

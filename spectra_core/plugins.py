@@ -52,7 +52,7 @@ def load_operators(dirs=None):
     errors  [{'file': 文件名, 'error': 一句话原因}]
     files   实际加载成功的文件名
     """
-    from .operators.contract import Operator      # 延迟导入，避免 registry 环
+    from .operators.contract import Operator  # 延迟导入，避免 registry 环
 
     targets = default_dirs() if dirs is None else [os.path.abspath(d) for d in dirs]
     _ensure_path()

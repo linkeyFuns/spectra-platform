@@ -1,21 +1,20 @@
 # -*- coding: utf-8 -*-
-"""批量调度：把\"一堆文件\"处理成\"一份可交代的账\"。
+"""批量调度：把「一堆文件」处理成「一份可交代的账」。
 
 三条设计约束（都是踩过的坑）：
 
 1. **分组而不是一个失败数**。`ok / skipped / duplicate / unsupported / blocked /
-   failed` 六类分开报。把\"没有解析器\"和\"数值算崩了\"混成一个 `failed` 会让
+   failed` 六类分开报。把「没有解析器」和「数值算崩了」混成一个 `failed` 会让
    人永远查不到真问题——前者补模板就好，后者是 bug。
 2. **断点续跑的键是内容哈希 + 配方签名**，不是文件名或序号。改名、挪目录、
    换顺序都不该触发重跑；反之配方参数一改就必须重跑，否则会拿旧产物当新结果。
-3. **单个文件出错绝不中断整批**。批处理的价值就在于\"跑一千个，坏三个，剩下
-   九百九十七个照常出结果\"，并且那三个能被点名。
+3. **单个文件出错绝不中断整批**。批处理的价值就在于「跑一千个，坏三个，剩下
+   九百九十七个照常出结果」，并且那三个能被点名。
 """
 import concurrent.futures
 import hashlib
 import json
 import os
-import shutil
 import threading
 import time
 
@@ -38,14 +37,14 @@ GROUP_LABEL = {
     'blocked': u'被前置检查拦下',
     'failed': u'真错误',
 }
-#: 只有这两类算\"运行故障\"；其余是数据属性，不该让退出码变成失败
+#: 只有这两类算「运行故障」；其余是数据属性，不该让退出码变成失败
 FATAL = {'failed'}
 
 
 def recipe_signature(recipe, registry):
     """配方签名 = 配方名/版本 + 每步算子版本与参数。
 
-    用途有二：断点续跑判\"配方有没有变\"，以及同一批结果能否互相比较。
+    用途有二：断点续跑判「配方有没有变」，以及同一批结果能否互相比较。
     """
     payload = {
         'recipe': recipe.name, 'version': recipe.version,
@@ -192,7 +191,7 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
     state_path = os.path.join(out, STATE_NAME)
     state = _load_state(state_path)
 
-    # 1) 展开输入并算内容哈希（此时还谈不上\"解析\"，只是认字节）
+    # 1) 展开输入并算内容哈希（此时还谈不上「解析」，只是认字节）
     files = _ordered_files(paths)
     # 伴随暗谱不是样品：`a.csv` 与 `a_dark.csv` 同在一个目录时，后者是前者的
     # 输入而不是又一个待处理的谱。只在"对应样品确实存在"时才排除，且排除

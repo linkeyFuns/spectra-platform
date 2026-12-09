@@ -8,7 +8,6 @@
 S1 为内存仓库 + 可导出 JSON 快照；存储后端是接口，未来可替换。
 """
 import json
-import os
 import time
 
 from .model import new_object

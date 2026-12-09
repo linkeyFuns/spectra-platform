@@ -134,10 +134,7 @@ def propagate(fn, p, cov):
 def initial_guess(model, t, y, i, fwhm_guess, base=None):
     """初值。返回参数向量或 None（模型需要而数据给不出）。"""
     _check(model)
-    hi = float(np.max(y)) if len(y) else 0.0
-    lo = float(np.min(y)) if len(y) else 0.0
     b0 = 0.0 if base is None else float(base)
-    span = float(np.max(t) - np.min(t)) if len(t) > 1 else 1.0
     A = max(float(y[i]) - b0, 1e-12)
     w = max(float(fwhm_guess), 1e-9)
     if model in ('gaussian', 'lorentzian'):

@@ -387,7 +387,7 @@ for c in CHECKS:
     if not c['ok']:
         print(u'  FAIL %s  %s' % (c['name'], c['detail']))
 print('=' * 70)
-with open(os.path.join(HERE, 'p13_result.json'), 'w', encoding='utf-8') as _fh:
+with open(os.path.join(HERE, 'p13_result.json'), 'w', encoding='utf-8', newline='\n') as _fh:
     json.dump({'all_passed': _ok == len(CHECKS), 'total': len(CHECKS),
                'passed': _ok, 'checks': CHECKS}, _fh,
               ensure_ascii=False, indent=1)

@@ -13,8 +13,7 @@ _PLATFORM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PLATFORM not in sys.path:
     sys.path.insert(0, _PLATFORM)
 
-from spectra_core.table_parts import (_dedup_names, find_header_row,   # noqa: E402
-                                      generate_axis)
+from spectra_core.table_parts import _dedup_names, find_header_row, generate_axis  # noqa: E402
 
 NEED_MSG = (u'读取 xlsx 需要 openpyxl：运行 bin\\INSTALL_OFFLINE.bat 装离线依赖，'
             u'或把工作表导出成 CSV')

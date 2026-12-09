@@ -24,6 +24,7 @@ import re
 import time
 
 from . import plot_styles as styles_mod
+
 # 拟合状态的"可用/不可用"与中文短语都从算子层取，不在这一层另立一份：
 # 加一个状态只改 fitting.py，否则两处清单迟早分叉，而分叉的表现是
 # "某个状态在报告里叫不可用、在趋势里被当成数据点"。

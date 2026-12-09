@@ -336,7 +336,7 @@ def main(argv=None):
     # 峰形拟合：真要算一个非线性最小二乘（scipy）。没装 scipy 就跳过并如实
     # 标记——判失败等于说"包坏了"，而实际是"这台机器缺依赖"，两回事。
     try:
-        from scipy.optimize import least_squares       # noqa: F401
+        from scipy.optimize import least_squares  # noqa: F401
         have_scipy = True
     except ImportError:
         have_scipy = False
@@ -827,8 +827,8 @@ def main(argv=None):
 
         # 下拉框里的选项必须是中文。核心用的是英文 id（配方身份哈希不能动），
         # 显示名在 spectra_ui/labels.py 一处给出；漏登记就会露出一个英文选项。
-        from spectra_ui import labels as _labels
         from spectra_core import plot_styles as _ps
+        from spectra_ui import labels as _labels
         _plain = [r.name for r in reg.recipes
                   if not _labels.is_chinese(
                       _labels.recipe(r.name, getattr(r, 'description', '')))]

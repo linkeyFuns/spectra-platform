@@ -20,8 +20,8 @@ if PLATFORM not in sys.path:
 from spectra_core.pipeline import Pipeline                    # noqa: E402
 from spectra_core.registry import Registry                    # noqa: E402
 from poc2_import_probe import snapshot, digest_of              # noqa: E402
-
-SNAP = u'现场验证_SR430快照/'
+from poc2_import_probe import SNAP, HAVE_SNAP                   # noqa: E402
+from _realdata import hint as realdata_hint                     # noqa: E402
 SAMPLES = [
     ('G01', 'spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv', 'F0', 'native'),
     ('G02', 'spectrum_20260923_1932_hwtest.csv', 'F0', 'poisson'),
@@ -82,6 +82,10 @@ def _sigma_max_rel_err(obj, cols):
 
 
 def main():
+    if not HAVE_SNAP:
+        print(realdata_hint(PLATFORM))
+        print('all_passed = SKIPPED（真实数据快照未提供）')
+        return 3
     # 快照必须在本次运行里取两次，才能证明"导入过程是只读的"。
     # 原来跟 poc2_snapshot_before.json 比：那是 11-20 的目录指纹，而现场实验
     # 还在往同一目录写新文件，比出来必然 False —— 报的是"目录被外部进程写过"，
@@ -93,7 +97,7 @@ def main():
     pipe = Pipeline(registry=Registry())
     rows = []
     for sid, rel, expect_f, expect_sigma in SAMPLES:
-        path = os.path.join(ROOT, SNAP + rel)
+        path = os.path.join(SNAP, rel)
         if not os.path.isfile(path):
             rows.append({'id': sid, 'error': 'missing file'})
             continue
@@ -136,14 +140,18 @@ def main():
         'total': len(SAMPLES),
     }
     with open(os.path.join(HERE, 's1_acceptance_result.json'), 'w',
-              encoding='utf-8') as f:
+              encoding='utf-8', newline='\n') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
+    # 缺文件的样本只有 id/error 两个键；这里用 get 取值，
+    # 不让"某个样本不在快照里"变成 KeyError 崩掉整篇验收。
     print(json.dumps({
         'matched': out['matched'], 'sigma_matched': out['sigma_matched'],
         'total': out['total'], 'hash_identical': out['hash']['identical'],
-        'rows': [{k: r[k] for k in ('id', 'expect_fidelity',
-                                    'observed_fidelity', 'match',
-                                    'observed_sigma', 'sigma_match')}
+        'missing': [r['id'] for r in rows if r.get('error')],
+        'rows': [{k: r.get(k) for k in ('id', 'expect_fidelity',
+                                        'observed_fidelity', 'match',
+                                        'observed_sigma', 'sigma_match',
+                                        'error')}
                  for r in rows],
     }, ensure_ascii=False))
 

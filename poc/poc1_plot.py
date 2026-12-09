@@ -119,6 +119,6 @@ result = {
     'glyph_warnings': glyph,
     'glyph_warning_count': len(glyph),
 }
-with open(os.path.join(HERE, 'poc1_result.json'), 'w', encoding='utf-8') as f:
+with open(os.path.join(HERE, 'poc1_result.json'), 'w', encoding='utf-8', newline='\n') as f:
     json.dump(result, f, ensure_ascii=False, indent=1)
 print(json.dumps(result, ensure_ascii=False))

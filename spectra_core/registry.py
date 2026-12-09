@@ -26,7 +26,7 @@ def load_rules():
     """扫描 rules/*.json：能力禁用规则（能力标注器）。
 
     规则是声明式的（触发条件 + 被禁能力 + 理由 + 建议），新增一条限制只需加一条
-    JSON，不改核心。规则只对\"已解析出结构\"的对象生效，不参与探测与分派。
+    JSON，不改核心。规则只对「已解析出结构」的对象生效，不参与探测与分派。
     """
     out, errors = [], []
     if not os.path.isdir(RULE_DIR):
@@ -133,7 +133,7 @@ def load_recipes():
     参数里的 `reference_file` / `bands_file` 是**引用**而不是副本：解析时按平台
     目录读取谱线表，配方文件里不重复录入物理数值（避免同一数据两处维护）。
     """
-    from .operators.contract import Recipe       # 延迟导入，避免环
+    from .operators.contract import Recipe  # 延迟导入，避免环
     out, errors = [], []
     if not os.path.isdir(RECIPE_DIR):
         return out, errors
@@ -239,8 +239,8 @@ class Registry:
         plugin_errors，绝不做"后加载覆盖先加载"这种静默替换。
         """
         if self._operators is None:
-            from .operators import builtin_operators
             from . import plugins
+            from .operators import builtin_operators
 
             ops = builtin_operators()
             origin = {k: 'builtin' for k in ops}
@@ -345,7 +345,7 @@ class Registry:
     def parser_signature(self):
         """解析侧指纹 = 探测器 / 解析器 / 模板 / 规则 的 id+version。
 
-        用途：批处理判断\"解析能力有没有变\"。补一个模板或升级一个解析器之后，
+        用途：批处理判断「解析能力有没有变」。补一个模板或升级一个解析器之后，
         之前 `unsupported` 的文件应当自动重试，而不必让人手动 `--no-resume`；
         反过来，什么都没变时不该白白重算一遍。
         """

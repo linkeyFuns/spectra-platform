@@ -10,8 +10,7 @@ import sys
 _PLATFORM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PLATFORM not in sys.path:
     sys.path.insert(0, _PLATFORM)
-from spectra_core.table_parts import (looks_numeric_table, parse_delimited,   # noqa: E402
-                                      parse_generic)
+from spectra_core.table_parts import looks_numeric_table, parse_delimited, parse_generic  # noqa: E402
 
 
 def _is_fallback(template):
@@ -40,7 +39,7 @@ def detect(ctx, templates):
         if d.get('magic'):
             continue                     # 带魔数的格式由专属适配器负责
         if _is_fallback(t):
-            # 通用兜底：不认列名，只认\"这是不是一张纯数值表\"。置信度压到最低，
+            # 通用兜底：不认列名，只认「这是不是一张纯数值表」。置信度压到最低，
             # 任何声明了列名的模板都会优先于它。
             ok, n_fields, _delim = looks_numeric_table(ctx['lines'], ctx['prefix'])
             if ok:

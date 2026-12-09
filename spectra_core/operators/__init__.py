@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
 """内置算子注册表：新增算子只在本文件登记，核心管线不感知具体算子。"""
-from .contract import (Operator, OperatorError, Recipe, BatchRunner,
-                       derive, RANK)
-from .cleaning import (BaselineMedian, WavelengthOffset, WavelengthCalibrate,
-                       SigmaFromCounts, DarkSubtract, Despike)
-from .peaks import FindPeaks, PeakMoments, IdentifyLines, BandHeads
+from .cleaning import (
+    BaselineMedian,
+    DarkSubtract,
+    Despike,
+    SigmaFromCounts,
+    WavelengthCalibrate,
+    WavelengthOffset,
+)
+from .contract import RANK, BatchRunner, Operator, OperatorError, Recipe, derive
 from .fitting import FitPeaks
 from .normalize import GainFromReference, NormalizeRatios
+from .peaks import BandHeads, FindPeaks, IdentifyLines, PeakMoments
 
 BUILTIN = (BaselineMedian(), WavelengthOffset(), WavelengthCalibrate(),
            SigmaFromCounts(), DarkSubtract(), Despike(),

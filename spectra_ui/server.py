@@ -19,8 +19,8 @@ import secrets
 import subprocess
 import sys
 import traceback
-from urllib.parse import parse_qs, quote, urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, urlparse
 
 from . import browse
 from .session import Busy
