@@ -186,6 +186,19 @@ def main():
         rb3['summary']['ok'] == 1 and rb3['summary']['skipped'] == 0,
         'ok=%d skipped=%d' % (rb3['summary']['ok'], rb3['summary']['skipped']))
 
+    # ---------- B4 旧状态（spectra-batch/1）不迁移：首次运行重算 ----------
+    out_v1 = os.path.join(tmp, 'out_v1')
+    os.makedirs(out_v1, exist_ok=True)
+    with open(os.path.join(out_v1, '_batch_state.json'), 'w',
+              encoding='utf-8', newline='\n') as f:
+        json.dump({'schema': 'spectra-batch/1',
+                   'items': {'legacy-key': {'status': 'ok', 'outputs': []}}}, f)
+    r_v1 = run_batch([src], out_v1, 'standard_single', reg, workers=1,
+                     plot=False)
+    add('B4 旧状态（v1）不迁移：首次运行重算，不沿用旧记录',
+        r_v1['summary']['ok'] == 1 and r_v1['summary']['skipped'] == 0,
+        'ok=%d skipped=%d' % (r_v1['summary']['ok'], r_v1['summary']['skipped']))
+
     # ---------- C1 标签只差大小写 ----------
     used = set()
     a = unique_stem('w.csv', 'abcdef12', tmp, label='A', used=used)

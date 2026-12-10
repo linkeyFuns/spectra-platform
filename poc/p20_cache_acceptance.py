@@ -129,6 +129,19 @@ def main():
             r1['summary']['ok'], r2['summary']['skipped'],
             r3['summary']['ok'], r3['summary']['skipped']))
 
+    # ---------- F7 参考谱线数据变 → 处理身份变 ----------
+    reg_r = Registry()
+    rec = reg_r.recipe('al_ar_n_identify')
+    obj_r = Pipeline(registry=reg_r).import_paths(src)[0]
+    pid_r1 = rec.processing_id(obj_r, reg_r, {})
+    ref_step = next(s for s in rec.steps
+                    if 'reference' in (s.get('params') or {}))
+    ref_step['params']['reference'] = list(ref_step['params']['reference']) + [
+        {'wavelength_nm': 999.9, 'species': 'p20-added'}]
+    pid_r2 = rec.processing_id(obj_r, reg_r, {})
+    add('F7 参考谱线数据变 → 处理身份变', pid_r1 != pid_r2,
+        '%s → %s' % (pid_r1[:12], pid_r2[:12]))
+
     # ---------- G1 挪动文件 → 不重算 ----------
     moved_dir = os.path.join(tmp, 'moved')
     os.makedirs(moved_dir)
