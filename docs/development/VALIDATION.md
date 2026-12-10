@@ -86,9 +86,12 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 - 反过来，**打印 `²` 的脚本需要** `PYTHONIOENCODING=utf-8`（p8、p10 等）：
   GBK 控制台会 `UnicodeEncodeError`，看起来像判据失败，其实是打印崩了。
   判断口径：跑之前先看脚本会不会打印 `²`/希腊字母；含子进程解码的（selftest、p17）不能带。
-- `poc/*_result.json` 会被脚本改写并写入本机临时路径：验收后已 `git restore`，
-  证据副本在 `out/phase1/evidence/`（`out/` 已被 `.gitignore` 忽略）。
-- 新增的 p18/p19/p20 结果 JSON 含本机临时路径，**不提交**（同样只在 `out/phase1/evidence/` 留证）。
+- `poc/*_result.json` 会被脚本改写。本轮最后两次提交把它们一并带上了：
+  已逐个核对**不含绝对路径**（`C:\Users` / `D:\Dev` / `AppData` 命中数均为 0），
+  只含真实数据的**文件名**——这些文件名本来就写在 `poc/p3_uncertainty_acceptance.py`
+  等脚本里。因此保留为这一轮的实跑证据，不回滚；完整副本另存 `out/phase1/evidence/`
+  （`out/` 已被 `.gitignore` 忽略）。
+- 新增的 p18/p19/p20 结果 JSON 含本机临时目录名，**不提交**（同样只在 `out/phase1/evidence/` 留证）。
 
 ## 4. 证据位置
 
