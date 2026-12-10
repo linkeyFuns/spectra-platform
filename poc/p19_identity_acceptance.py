@@ -128,6 +128,30 @@ def main():
         len({s_plain, s_unit, s_sigma}) == 3,
         'plain=%s unit=%s sigma=%s' % (s_plain[:8], s_unit[:8], s_sigma[:8]))
 
+    # ---------- I10/I11 批处理的身份规则 ----------
+    from spectra_core.batch import BatchArgumentError, run_batch       # noqa: E402
+    f1 = write_series(os.path.join(tmp, 'batch_id_1.csv'), seed=21)
+    f2 = write_series(os.path.join(tmp, 'batch_id_2.csv'), seed=22)
+    out_b = os.path.join(tmp, 'batch_id_out')
+    code = ''
+    try:
+        run_batch([f1, f2], out_b, 'standard_single', reg, plot=False,
+                  measurement_id='same-for-all')
+    except BatchArgumentError as e:
+        code = e.code
+    add('I10 批处理多文件 + 同一个 measurement_id → 拒绝',
+        code == 'MEASUREMENT_ID_SCALAR', 'code=%s' % code)
+
+    r1 = run_batch([f1, f2], out_b, 'standard_single', reg, plot=False,
+                   measurement_ids={f1: 'run-A', f2: 'run-B'})
+    r2 = run_batch([f1, f2], out_b, 'standard_single', reg, plot=False,
+                   measurement_ids={f1: 'run-A', f2: 'run-C'})
+    add('I11 逐文件给 ID：改了某个文件的 ID 只有它重算',
+        r1['summary']['ok'] == 2 and r2['summary']['skipped'] == 1
+        and r2['summary']['ok'] == 1,
+        '首次 ok=%d 改 ID 后 skipped=%d ok=%d'
+        % (r1['summary']['ok'], r2['summary']['skipped'], r2['summary']['ok']))
+
     # ---------- I8 相同语义跨文件：语义摘要相同、原始身份不同 ----------
     # 同一份数据、只差行尾（LF / CRLF）：字节不同但语义相同。两个对象都必须各自
     # 登记——语义相同不等于同一次测量事件，平台不得据此合并。

@@ -109,7 +109,20 @@ def _run(args):
     p = Pipeline(registry=registry)
     from . import publish
     try:
-        rows = _run_files(args, files, recipe, registry, style, dspec, p)
+        ident = _identity_kwargs(args)
+        if ident['measurement_id'] and len(files) > 1:
+            raise ValueError(u'有 %d 个输入文件：同一个 measurement-id 会把它们标成'
+                             u'同一次测量，请改用 --measurement-ids' % len(files))
+        if ident['measurement_ids']:
+            unknown = sorted(set(ident['measurement_ids'])
+                             - {os.path.abspath(x) for x in files})
+            if unknown:
+                raise ValueError(u'--measurement-ids 里的路径不在输入中：%s'
+                                 % unknown[:3])
+        rows = _run_files(args, files, recipe, registry, style, dspec, p, ident)
+    except (OSError, ValueError) as e:
+        print(json.dumps({'error': str(e)}, ensure_ascii=False, indent=1))
+        return 2
     except publish.OutputBusy as e:
         # 另一个写者正占着这个输出目录：立即失败并说清原因，不排队、不覆盖。
         print(json.dumps({'error': str(e), 'code': e.code},
@@ -125,8 +138,10 @@ def _run(args):
     return 0 if ok == len(rows) else 1
 
 
-def _run_files(args, files, recipe, registry, style, dspec, pipeline):
+def _run_files(args, files, recipe, registry, style, dspec, pipeline,
+               ident=None):
     """逐文件处理并落盘；产物前缀同名时加序号（人工逐个看时的习惯）。"""
+    ident = ident or {}
     rows, used = [], set()
     for path in files:
         base = process_mod.safe_stem(path)
@@ -139,11 +154,49 @@ def _run_files(args, files, recipe, registry, style, dspec, pipeline):
             path, recipe, registry, args.out,
             stem=os.path.join(args.out, base),
             plot=not args.no_plot, measure=args.measure, pipeline=pipeline,
-            plot_style=style, dark=dspec))
+            plot_style=style, dark=dspec,
+            source_id=ident.get('source_id'),
+            measurement_id=(ident.get('measurement_ids') or {}).get(
+                os.path.abspath(path), ident.get('measurement_id')),
+            dataset_id=ident.get('dataset_id')))
         row['outputs'] = [os.path.basename(v) for v in row['outputs']]
         rows.append(row)
         print(u'[%s] %s' % (row['status'], row['path']))
     return rows
+
+
+def _identity_args(parser):
+    """测量/数据集/来源身份：命名规则确定后，命令行就能直接用。"""
+    parser.add_argument('--measurement-id', default=None, metavar=u'ID',
+                        help=u'测量身份（**只处理一个文件时可用**；多文件请用 --measurement-ids）')
+    parser.add_argument('--measurement-ids', default=None, metavar=u'JSON',
+                        help=u'逐文件测量身份：JSON 文件，内容 {路径: ID}')
+    parser.add_argument('--dataset-id', default=None, metavar=u'ID',
+                        help=u'数据集身份（可跨多个测量）')
+    parser.add_argument('--source-id', default=None, metavar=u'ID',
+                        help=u'来源身份（参与推断测量身份）')
+
+
+def _load_measurement_ids(args):
+    """读 --measurement-ids（JSON {路径: ID}）；没给就 None。"""
+    if not getattr(args, 'measurement_ids', None):
+        return None
+    with open(args.measurement_ids, 'r', encoding='utf-8') as f:
+        ids = json.load(f)
+    if not isinstance(ids, dict):
+        raise ValueError(u'--measurement-ids 必须是 {路径: ID} 的 JSON 对象')
+    return {os.path.abspath(k): v for k, v in ids.items()}
+
+
+def _identity_kwargs(args):
+    """身份参数 → run_batch / process 的关键字；自相矛盾时抛 ValueError。"""
+    ids = _load_measurement_ids(args)
+    if getattr(args, 'measurement_id', None) and ids:
+        raise ValueError(u'--measurement-id 与 --measurement-ids 只能给一个')
+    return {'source_id': getattr(args, 'source_id', None),
+            'measurement_id': getattr(args, 'measurement_id', None),
+            'measurement_ids': ids,
+            'dataset_id': getattr(args, 'dataset_id', None)}
 
 
 def _package(args):
@@ -220,17 +273,23 @@ def _batch(args):
     if rc is not None:
         return rc
     dspec = darks_mod.Spec(enabled=not args.no_dark, dirs=args.dark_dir)
+    from .batch import BatchArgumentError
+    try:
+        ident = _identity_kwargs(args)
+    except (OSError, ValueError) as e:
+        print(json.dumps({'error': str(e)}, ensure_ascii=False, indent=1))
+        return 2
     try:
         result = run_batch(
             args.paths, args.out, args.recipe, registry=registry,
             workers=args.workers, plot=not args.no_plot,
             resume=not args.no_resume, measure=args.measure,
             plot_style=style, dark=dspec,
-            include_darks=getattr(args, 'include_darks', False))
+            include_darks=getattr(args, 'include_darks', False), **ident)
     except KeyError as e:
         print(json.dumps({'error': str(e)}, ensure_ascii=False, indent=1))
         return 2
-    except publish.OutputBusy as e:
+    except (publish.OutputBusy, BatchArgumentError) as e:
         # 另一个写者正占着这个输出目录：立即失败并说清原因，不排队、不覆盖。
         print(json.dumps({'error': str(e), 'code': e.code},
                          ensure_ascii=False, indent=1))
@@ -537,6 +596,7 @@ def main(argv=None):
                      help=u'到这些目录里找暗谱（可多次）')
     run.add_argument('--no-dark', action='store_true',
                      help=u'不找暗谱（配方要求暗谱时会明确失败）')
+    _identity_args(run)
 
     bat = sub.add_parser('batch', help=u'批量处理目录：断点续跑 + 分组汇总 + 失败清单')
     bat.add_argument('paths', nargs='+')
@@ -560,6 +620,7 @@ def main(argv=None):
                      help=u'不找暗谱（配方要求暗谱时会明确失败）')
     bat.add_argument('--include-darks', action='store_true',
                      help=u'把伴随暗谱也当样品处理（默认排除并在报告里说明）')
+    _identity_args(bat)
     dk = sub.add_parser('darks', help=u'预检：哪些样品找得到暗谱、用的是哪条命名规则')
     dk.add_argument('paths', nargs='+')
     dk.add_argument('--dark-dir', action='append', default=None, metavar=u'目录')

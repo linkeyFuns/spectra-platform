@@ -191,11 +191,19 @@ def _md(text):
     return str(text).replace('|', '\\|')
 
 
+class BatchArgumentError(ValueError):
+    """批处理参数自相矛盾（如把同一个测量身份给多个文件）。"""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 @_locked
 def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
               resume=True, measure=None, plot_style=None, dark=None,
               include_darks=False, should_stop=None, source_id=None,
-              measurement_id=None, dataset_id=None):
+              measurement_id=None, dataset_id=None, measurement_ids=None):
     """扫描 → 去重 → 并发处理 → 汇总落盘。
 
     should_stop：可选回调，返回 True 时**在文件边界**停止（当前文件跑完为止），
@@ -260,6 +268,27 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
     todo = [e for e in entries if e['status'] == 'pending']
     render_lock = threading.Lock() if (plot and workers > 1) else None
 
+    # 测量身份必须**逐文件**给：把同一个 measurement_id 传给多个文件，等于宣称
+    # 它们是同一次测量——身份一旦错了，后面所有去重与追溯都跟着错。
+    if measurement_id and measurement_ids:
+        raise BatchArgumentError(
+            'MEASUREMENT_ID_CONFLICT',
+            u'measurement_id 与 measurement_ids 只能给一个')
+    per_file = None
+    if measurement_ids:
+        per_file = {os.path.abspath(k): v for k, v in measurement_ids.items()}
+        known = {os.path.abspath(e['path']) for e in todo}
+        unknown = sorted(set(per_file) - known)
+        if unknown:
+            raise BatchArgumentError(
+                'MEASUREMENT_ID_UNKNOWN_PATH',
+                u'measurement_ids 里的路径不在本次输入中：%s' % unknown[:3])
+    elif measurement_id and len(todo) > 1:
+        raise BatchArgumentError(
+            'MEASUREMENT_ID_SCALAR',
+            u'本次有 %d 个文件：同一个 measurement_id 会把它们标成同一次测量。'
+            u'逐文件给 ID 请用 measurement_ids（{路径: ID}）' % len(todo))
+
     def work(entry):
         pipeline = _new_pipeline(registry)
         # 产物名由 process_file 按**处理身份**生成：换配方/换校准得到的是另一代
@@ -268,7 +297,10 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
                                plot=plot, measure=measure, pipeline=pipeline,
                                render_lock=render_lock, plot_style=plot_style,
                                dark=dark, source_id=source_id,
-                               measurement_id=measurement_id, dataset_id=dataset_id,
+                               measurement_id=(per_file.get(
+                                   os.path.abspath(entry['path']))
+                                   if per_file else measurement_id),
+                               dataset_id=dataset_id,
                                cache_lookup=cache_lookup, locked=True)
         entry['results'] = results
         # 文件级分组取"最坏"的那个谱：只要有谱没产出，这个文件就不算跑完。

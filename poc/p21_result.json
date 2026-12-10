@@ -7,7 +7,7 @@
   {
    "check": "W1 隔离环境导入来自 venv（不是仓库源码）",
    "ok": true,
-   "detail": "origin=5418\\AppData\\Local\\Temp\\p21_wheel_c9p95ebj\\venv\\Lib\\site-packages\\spectra_core\\__init__.py"
+   "detail": "origin=5418\\AppData\\Local\\Temp\\p21_wheel_9u7gerd2\\venv\\Lib\\site-packages\\spectra_core\\__init__.py"
   },
   {
    "check": "W2 注册表加载到模板/规则/配方/探测器/解析器",
@@ -17,7 +17,7 @@
   {
    "check": "W3 插件算子随包加载",
    "ok": true,
-   "detail": "ok=True dirs=\\p21_wheel_c9p95ebj\\venv\\Lib\\site-packages\\plugins\\operators"
+   "detail": "ok=True dirs=\\p21_wheel_9u7gerd2\\venv\\Lib\\site-packages\\plugins\\operators"
   },
   {
    "check": "W4 合成谱全链路：表/图/报告/清单都产出",

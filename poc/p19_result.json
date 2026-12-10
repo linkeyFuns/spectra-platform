@@ -28,6 +28,16 @@
    "detail": "plain=f8690e11 unit=d986e4ad sigma=baa2b9c9"
   },
   {
+   "check": "I10 批处理多文件 + 同一个 measurement_id → 拒绝",
+   "ok": true,
+   "detail": "code=MEASUREMENT_ID_SCALAR"
+  },
+  {
+   "check": "I11 逐文件给 ID：改了某个文件的 ID 只有它重算",
+   "ok": true,
+   "detail": "首次 ok=2 改 ID 后 skipped=1 ok=1"
+  },
+  {
    "check": "I8 相同语义跨文件：语义摘要相同、原始身份不同、不合并",
    "ok": true,
    "detail": "semantic=0444f78d10 raw=1840c217/811f8ff1"

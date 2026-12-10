@@ -8,6 +8,24 @@
 
 ---
 
+## [未发版] 命名规则的平台侧接缝：逐文件测量身份 - 2026-12-10
+
+**批处理不再允许"一个 ID 给多个文件"。** 此前 `run_batch(measurement_id=...)` 会把同一个
+测量身份传给批里每个文件——等于宣称它们是同一次测量，身份一旦错了，后面所有去重与
+追溯都跟着错。现在：
+
+- 多文件 + 标量 `measurement_id` → 拒绝（`MEASUREMENT_ID_SCALAR`）；
+- 逐文件给 ID 用 `measurement_ids={路径: ID}`；映射里出现不在输入中的路径 → 拒绝
+  （`MEASUREMENT_ID_UNKNOWN_PATH`）；两者同时给 → 拒绝（`MEASUREMENT_ID_CONFLICT`）；
+- 改了某个文件的 ID，只有它重算（其余续跑跳过）。
+
+**CLI 也能给身份。** `run` / `batch` 新增 `--measurement-id`（只限单文件）、
+`--measurement-ids JSON文件`、`--dataset-id`、`--source-id`。
+
+命名规则本身仍待确定；没有显式 ID 时平台继续给推断身份并标 `inferred`。
+
+---
+
 ## [未发版] 统一数据契约：Schema 校验、处理级别、元数据标准、数据包 - 2026-12-10
 
 **对象可校验、可重建。** 新增 `spectra_core/schema.py`：`validate()` 只报告不修改，

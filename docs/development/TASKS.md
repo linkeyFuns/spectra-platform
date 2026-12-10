@@ -19,6 +19,7 @@
 | P1-04 | 输出唯一性与原子发布 | 高 | P1-00 | VERIFIED | `poc/p18_publish_acceptance.py`（15/15，含发布窗口中途失败、目录锁、旧状态不迁移、列不齐报错） |
 | P1-05a | 真实数据判据（A4/B1/B2/C1/C2、p4、p15 E 组、s1、s2b） | 高 | 现场快照 | VERIFIED | 本机快照 `现场验证_SR430快照`（在采集系统仓库下，用 `SPECTRA_REALDATA` 指过去）；结果见 `VALIDATION.md` §5 |
 | P1-05b | 依赖对照工作簿的判据（p3 D1、s4、p9 G 组、p10 F 组） | 高 | 两份工作簿 | **BLOCKED** | `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` 与 `_work_realdata/in/波长测定数据汇总.xlsx` 全盘不存在；换文件等于换判据，保持 SKIP |
+| P2-06 | 命名规则的平台侧接缝（逐文件测量身份） | 高 | P2-02 | VERIFIED | `run_batch(measurement_ids={路径: ID})` + CLI `--measurement-id/--measurement-ids/--dataset-id/--source-id`；多文件给同一个 measurement_id 一律拒绝（`MEASUREMENT_ID_SCALAR`）；p19 I10–I11。**命名规则本身仍待你确定** |
 | P1-06 | 版本号提升到 0.22.0 | 中 | — | VERIFIED | `VERSION` / `pyproject.toml` / README 已同步为 0.22.0；p17 D3 随之断言 0.22.0（17/17）。**未发布 Release、未推送** |
 | P1-07 | 普通 wheel 打包与隔离环境安装 | 高 | Phase 2 门槛 | VERIFIED | 数据目录成为包 + package-data；`poc/p21_wheel_acceptance.py` 在隔离 venv 实跑 8/8（含数据契约 CLI 往返） |
 | P1-08 | 输出指纹与陈旧提示（配置变化不重算，但必须明说） | 中 | P1-01 | VERIFIED | `poc/p20_cache_acceptance.py` G2/G4（11/11）；清单与状态都记 `output_signature` |
