@@ -23,6 +23,11 @@
    "detail": "['EXTENSION_VERSION']"
   },
   {
+   "check": "S6 未知字段被校验拦下，重建抛 SchemaError（不是 TypeError）",
+   "ok": true,
+   "detail": "codes=['FIELD_UNKNOWN', 'FIELD_UNKNOWN'] from_dict=SCHEMA_INVALID"
+  },
+  {
    "check": "S5 as_dict → from_dict 往返后语义哈希不变",
    "ok": true,
    "detail": "semantic=29ad193d4f92"

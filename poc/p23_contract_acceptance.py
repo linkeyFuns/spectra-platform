@@ -101,6 +101,23 @@ def main():
         and not any('acq' in e['message'] for e in rep4['errors']),
         [e['code'] for e in rep4['errors']][:3])
 
+    # ---------- S6 未知字段 ----------
+    bad6 = obj.as_dict()
+    bad6['provenance'] = dict(bad6['provenance'])
+    bad6['provenance']['mystery'] = 1
+    bad6['axes'] = [dict(bad6['axes'][0], mystery=2)]
+    rep6 = schema.validate(bad6)
+    code6 = ''
+    try:
+        schema.from_dict(bad6)
+    except schema.SchemaError as e:
+        code6 = e.code
+    add('S6 未知字段被校验拦下，重建抛 SchemaError（不是 TypeError）',
+        not rep6['ok']
+        and any(e['code'] == 'FIELD_UNKNOWN' for e in rep6['errors'])
+        and code6 == 'SCHEMA_INVALID',
+        'codes=%s from_dict=%s' % ([e['code'] for e in rep6['errors']][:3], code6))
+
     # ---------- S5 往返 ----------
     back = schema.from_dict(obj.as_dict())
     add('S5 as_dict → from_dict 往返后语义哈希不变',

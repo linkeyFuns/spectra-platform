@@ -24,7 +24,7 @@
 | P1-08 | 输出指纹与陈旧提示（配置变化不重算，但必须明说） | 中 | P1-01 | VERIFIED | `poc/p20_cache_acceptance.py` G2/G4（11/11）；清单与状态都记 `output_signature` |
 | P1-09 | 配置变化时自动重画（不重算科学） | 中 | Phase 2 | PENDING | 当前只能靠 `--no-resume` 重跑；自动重画需要能持久化处理结果 |
 | P2-01 | 外部数字孪生导出口径（ArSpecTwin 薄适配的平台侧） | 高 | P1-07 | VERIFIED | `spectra_core/integration.py` + `poc/p22_twin_export_acceptance.py`（9/9）；契约与对方侧建议见 `docs/development/ARSPECTWIN_INTEGRATION.md`。**ArSpecTwin 仓库未改** |
-| P2-02 | 对象 Schema 校验与重建 | 高 | P1-00 | VERIFIED | `spectra_core/schema.py`；未知核心 schema 拒绝、σ 长度与类型校验、扩展版本核对；p23 S1–S5（p23 共 16 项） |
+| P2-02 | 对象 Schema 校验与重建 | 高 | P1-00 | VERIFIED | `spectra_core/schema.py`；未知核心 schema 拒绝、σ 长度与类型校验、扩展版本核对、**未知字段拒绝**；p23 S1–S6（p23 共 19 项） |
 | P2-03 | 处理级别 L0–L4（由证据推导） | 高 | P2-02 | VERIFIED | `spectra_core/levels.py`；导入与算子结束时盖戳，声明更高级别不算数；p23 L1–L5 |
 | P2-04 | 元数据标准 `spectra-metadata/1` | 高 | P2-02 | VERIFIED | `spectra_core/metadata.py`；只报告缺失、不编造；报告页写出级别与缺失项；p23 M1–M2 |
 | P2-05 | 可迁移数据包 `spectra-package/1` | 高 | P2-02 | VERIFIED | `spectra_core/package.py` + CLI `spectra package export/verify/show/import`；清单为提交点、逐对象哈希校验、拒绝未知 schema 与篡改；p23 P1–P5、p21 W8；p23 C1 覆盖**所有可运行配方**（18 项） |

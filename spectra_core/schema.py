@@ -13,6 +13,8 @@
      不认识的版本记错误；不带版本号的普通值（`acq` / `peaks` 列表等）放行。
   3. **校验只报告不修改**；重建（`from_dict`）才抛错，且只在结构错误时抛。
 """
+from dataclasses import fields as _dc_fields
+
 from .model import SCHEMA_VERSION, Axis, DataObject, Diagnostic, Measure, Provenance, Quality
 
 #: 核心对象 schema 的已知版本。读不认识的版本 = 拒绝，不做静默迁移。
@@ -29,6 +31,21 @@ KNOWN_EXTENSIONS = {
 _TOP_FIELDS = ('id', 'version', 'created_at', 'content_sha256', 'raw_bytes',
                'axes', 'measures', 'provenance', 'quality', 'capabilities',
                'relations', 'extensions', 'diagnostics')
+
+
+def _known(cls):
+    return {f.name for f in _dc_fields(cls)}
+
+
+def _check_keys(data, cls, where, errors):
+    """未知字段一律报错：它们在重建时会变成 TypeError，而不是干净的拒绝。"""
+    if not isinstance(data, dict):
+        errors.append({'code': 'NOT_A_DICT', 'message': u'%s 不是字典' % where})
+        return
+    unknown = sorted(set(data) - _known(cls))
+    if unknown:
+        errors.append({'code': 'FIELD_UNKNOWN',
+                       'message': u'%s 含未知字段 %s' % (where, unknown)})
 
 
 class SchemaError(ValueError):
@@ -65,11 +82,24 @@ def validate(obj):
             errors.append({'code': 'FIELD_MISSING',
                            'message': u'缺字段 %s' % f})
 
+    _check_keys(data, DataObject, u'对象', errors)
+    _check_keys(data.get('provenance') or {}, Provenance, 'provenance', errors)
+    _check_keys(data.get('quality') or {}, Quality, 'quality', errors)
+    for i, dg in enumerate(data.get('diagnostics') or []):
+        _check_keys(dg, Diagnostic, 'diagnostics[%d]' % i, errors)
+        if isinstance(dg, dict):
+            for f in ('code', 'level', 'object_ref', 'field_name', 'evidence',
+                      'message', 'suggestion'):
+                if f not in dg:
+                    errors.append({'code': 'DIAG_FIELD_MISSING',
+                                   'message': u'diagnostics[%d] 缺 %s' % (i, f)})
+
     for i, ax in enumerate(data.get('axes') or []):
         if not isinstance(ax, dict):
             errors.append({'code': 'AXIS_NOT_DICT',
                            'message': u'axes[%d] 不是字典' % i})
             continue
+        _check_keys(ax, Axis, 'axes[%d]' % i, errors)
         for f in ('name', 'quantity', 'unit', 'values'):
             if f not in ax:
                 errors.append({'code': 'AXIS_FIELD_MISSING',
@@ -83,6 +113,7 @@ def validate(obj):
             errors.append({'code': 'MEASURE_NOT_DICT',
                            'message': u'measures[%d] 不是字典' % i})
             continue
+        _check_keys(me, Measure, 'measures[%d]' % i, errors)
         for f in ('name', 'quantity', 'unit', 'values'):
             if f not in me:
                 errors.append({'code': 'MEASURE_FIELD_MISSING',
@@ -129,12 +160,17 @@ def from_dict(data):
                           u'对象不合规，无法重建：%s'
                           % '; '.join(e['message'] for e in rep['errors'][:3]),
                           rep['errors'])
-    axes = [Axis(**{k: v for k, v in a.items()}) for a in data.get('axes') or []]
-    measures = [Measure(**{k: v for k, v in m.items()})
-                for m in data.get('measures') or []]
-    prov = Provenance(**(data.get('provenance') or {}))
-    qual = Quality(**(data.get('quality') or {}))
-    diags = [Diagnostic(**d) for d in data.get('diagnostics') or []]
+    try:
+        axes = [Axis(**a) for a in data.get('axes') or []]
+        measures = [Measure(**m) for m in data.get('measures') or []]
+        prov = Provenance(**(data.get('provenance') or {}))
+        qual = Quality(**(data.get('quality') or {}))
+        diags = [Diagnostic(**d) for d in data.get('diagnostics') or []]
+    except TypeError as e:
+        # 校验已经拦下未知字段；这里是兜底：任何构造期的不匹配都要变成干净的拒绝，
+        # 不能把 TypeError 抛给调用方。
+        raise SchemaError('SCHEMA_INVALID',
+                          u'对象结构与 v1 不符，无法重建：%s' % e) from e
     return DataObject(
         id=data['id'], version=data['version'], created_at=data['created_at'],
         content_sha256=data['content_sha256'], raw_bytes=data['raw_bytes'],
