@@ -53,6 +53,12 @@ def add(name, ok, detail=''):
     print('[%s] %-56s %s' % ('PASS' if ok else 'FAIL', name, detail))
 
 
+def skip(name, detail=''):
+    """缺数据就记跳过：跳过既不算通过，也不算失败。"""
+    CHECKS.append({'name': name, 'ok': None, 'skip': True, 'detail': detail})
+    print('[SKIP] %-55s %s' % (name, detail))
+
+
 def sha(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -378,19 +384,20 @@ if os.path.isfile(REAL):
         ['1', '2', '3_1', '3_2', '3_3', '3_0', u'3_2重测', u'3_2重测2'],
         [o.measures[0].name for o in ro])
 else:
-    add('G1 真实表未找到（跳过）', True, REAL)
+    skip('G1 真实表未找到（跳过）', REAL)
 
 # ======================================================================
 print('-' * 62)
-bad = [c for c in CHECKS if not c['ok']]
-print('all_passed = %s  (%d 项)' % (not bad, len(CHECKS)))
+bad = [c for c in CHECKS if not c.get('skip') and not c['ok']]
+n_skip = sum(1 for c in CHECKS if c.get('skip'))
+print('all_passed = %s  (%d 项，跳过 %d)' % (not bad, len(CHECKS), n_skip))
 if bad:
     for c in bad:
         print('  FAIL %s  %s' % (c['name'], c['detail']))
 
 import json                                                        # noqa: E402
 with open(os.path.join(HERE, 'p9_result.json'), 'w', encoding='utf-8', newline='\n') as f:
-    json.dump({'checks': CHECKS, 'all_passed': not bad}, f,
+    json.dump({'checks': CHECKS, 'all_passed': not bad, 'skipped': n_skip}, f,
               ensure_ascii=False, indent=1)
 print('结果：%s' % os.path.join(HERE, 'p9_result.json'))
 shutil.rmtree(TMP, ignore_errors=True)

@@ -58,6 +58,12 @@ def add(name, ok, detail=''):
     print('[%s] %-50s %s' % ('PASS' if ok else 'FAIL', name, detail))
 
 
+def skip(name, detail=''):
+    """缺数据就记跳过：跳过既不算通过，也不算失败。"""
+    CHECKS.append({'name': name, 'ok': None, 'skip': True, 'detail': detail})
+    print('[SKIP] %-49s %s' % (name, detail))
+
+
 def close(a, b, tol=1e-9):
     return a is not None and b is not None and \
         abs(a - b) <= tol * max(1.0, abs(a), abs(b))
@@ -403,19 +409,21 @@ if os.path.exists(REAL_XLSX):
         u'峰形拟合' in txt and u'欠采样' in txt)
 else:
     for k in ('F1', 'F2', 'F3', 'F4'):
-        add('%s 真实数据不在，跳过' % k, True, 'SKIP')
+        skip('%s 真实数据不在，跳过' % k, 'SKIP')
 
 print()
 print('=' * 66)
-_ok = sum(1 for c in CHECKS if c['ok'])
-print('P10 峰形拟合：%d/%d 通过' % (_ok, len(CHECKS)))
+_skip = sum(1 for c in CHECKS if c.get('skip'))
+_ok = sum(1 for c in CHECKS if not c.get('skip') and c['ok'])
+_n = len(CHECKS) - _skip
+print('P10 峰形拟合：%d/%d 通过（跳过 %d 项）' % (_ok, _n, _skip))
 for c in CHECKS:
-    if not c['ok']:
+    if not c.get('skip') and not c['ok']:
         print('  FAIL %s  %s' % (c['name'], c['detail']))
 print('=' * 66)
 with open(os.path.join(HERE, 'p10_result.json'), 'w', encoding='utf-8', newline='\n') as _fh:
-    json.dump({'all_passed': _ok == len(CHECKS), 'total': len(CHECKS),
-               'passed': _ok, 'checks': CHECKS}, _fh,
+    json.dump({'all_passed': _ok == _n, 'total': _n, 'passed': _ok,
+               'skipped': _skip, 'checks': CHECKS}, _fh,
               ensure_ascii=False, indent=1)
 shutil.rmtree(TMP, ignore_errors=True)
-sys.exit(0 if _ok == len(CHECKS) else 1)
+sys.exit(0 if _ok == _n else 1)

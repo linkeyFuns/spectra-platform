@@ -41,26 +41,27 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 | `ruff check .` | 通过 | — |
 | `dist/selftest.py` | 69/69 通过 | CLI 是 `--out OUT`，**没有** `--keep`（Phase 0 基线里那次 `--keep` 报错即源于此） |
 | p2 批处理 | 14/14 通过 | 含续跑、删产物重跑、换配方全重跑、F4 升级 |
-| p3 不确定度 | 19 项通过，**6 项 SKIP** | A4/B1/B2/C1/C2/D1 依赖真实数据快照；Z1–Z9 为本轮新增零计数/未知 σ 判据（Z8 全零 σ 列、Z9 负/非整数/缺失计数） |
+| p3 不确定度 | 19 项通过，**6 项 SKIP**（无快照时）<br>19 项通过、**1 项 SKIP**（有快照时） | A4/B1/B2/C1/C2 依赖真实数据快照，见 §5；D1 依赖对照工作簿，始终 SKIP；Z1–Z9 为本轮新增零计数/未知 σ 判据 |
 | p4 索引 | **SKIPPED** | 缺真实数据快照（退出码 3） |
 | p4b 标注 | 19/19 通过 | — |
 | p5 插件 | 22/22 通过 | — |
 | p6 通用性 | 29/29 通过 | — |
 | p7 出图样式 | 25/25 通过 | — |
 | p8 暗谱 | 30/30 通过 | — |
-| p9 宽表 | 35 项通过（含 1 项记录） | G1 真实汇总表未找到，记为跳过 |
-| p10 拟合 | 43/43 通过 | — |
+| p9 宽表 | 35 项通过，**1 项 SKIP** | G1 真实汇总表未找到（`_work_realdata/in/波长测定数据汇总.xlsx` 不存在），按跳过记账，不计通过 |
+| p10 拟合 | 39/39 通过，**4 项 SKIP** | F 组端到端依赖同一份真实汇总表，缺数据按跳过记账 |
 | p11 界面 | 37/37 通过 | — |
 | p12 标定/尖峰 | 33/33 通过 | — |
 | p13 趋势 | 39/39 通过 | — |
 | p14 拟合入索引 | 31/31 通过 | — |
-| p15 矩量 | 27/27 通过（6 条记录项） | **E 组（真实数据）SKIP** |
+| p15 矩量 | 27/27 通过（6 条记录项，无快照）<br>31/31 通过（8 条记录项，有快照） | E 组真实数据在有快照时实跑 |
 | p16 桌面外壳 | 27/27 通过 | B2 文件夹对话框偶发时序失败，重跑即通过（非代码回归） |
 | p17 安装/拖放 | 17/17 通过 | 必须**不带** `PYTHONIOENCODING=utf-8` 运行（见 §3） |
 | p18 发布（本轮新增） | 14/14 通过 | 清单、失败不动上一代、发布窗口中途失败、目录锁、并发写同一目录、旧状态不迁移、命名唯一、表头唯一 |
 | p19 身份（本轮新增） | 9/9 通过 | 路径不入 ID、歧义不静默合并、显式 ID 合并、相同语义跨文件、同 raw hash 不同解析语义、升级同步索引 |
 | p20 指纹（本轮新增） | 12/12 通过 | 正例 7 条（换配方/参数/默认参数/实现/导入签名/暗谱/参考谱线）+ 反例 3 条（挪文件/换样式/无关模板）+ 输出指纹陈旧提示 |
-| s1 / s2 / s2b / s4 | **SKIP** | 缺真实数据与对照工作簿 |
+| s1 / s2b | 有快照时实跑通过（见 §5） | s1 9/9 匹配且哈希一致；s2b all_passed |
+| s2 / s4 | **SKIP** | 缺对照工作簿 `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` |
 | `poc2_import_probe` / `poc3_index_probe` | 未跑通 | 依赖 `poc/poc2_snapshot_before.json` 等外部快照文件，本机不存在 |
 
 ## 2. 未验证项（必须保持未验证状态）
@@ -79,8 +80,9 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 - **不要全局导出 `PYTHONIOENCODING=utf-8` 再跑 selftest / p17**：子进程按 UTF-8 写、
   父进程按 GBK 解码，会出现 `UnicodeDecodeError` 与"假失败"（p17 的 A1–A3、
   selftest 的暗谱项都因此误报）。
-- 反过来，**p8 需要** `PYTHONIOENCODING=utf-8`：它自己打印的判据名含 `²`，
-  GBK 控制台会 `UnicodeEncodeError`。
+- 反过来，**打印 `²` 的脚本需要** `PYTHONIOENCODING=utf-8`（p8、p10 等）：
+  GBK 控制台会 `UnicodeEncodeError`，看起来像判据失败，其实是打印崩了。
+  判断口径：跑之前先看脚本会不会打印 `²`/希腊字母；含子进程解码的（selftest、p17）不能带。
 - `poc/*_result.json` 会被脚本改写并写入本机临时路径：验收后已 `git restore`，
   证据副本在 `out/phase1/evidence/`（`out/` 已被 `.gitignore` 忽略）。
 - 新增的 p18/p19/p20 结果 JSON 含本机临时路径，**不提交**（同样只在 `out/phase1/evidence/` 留证）。
@@ -90,3 +92,38 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 - Phase 0 基线：`out/phase0/{static-baseline.txt,acceptance-baseline.txt,selftest-baseline.txt,evidence/}`
 - Phase 1 实跑：`out/phase1/{selftest/,evidence/}`
 - 原始输入完整性：p2 B12、p18 E1 均核对原始文件 SHA-256 未变。
+
+## 5. 真实数据快照（本轮新发现并实跑）
+
+本机存在现场快照：`D:/Dev/Projects/spectro-acq/现场验证_SR430快照`（2712 个文件，102 MB），
+仓库里没有、也不该有。用环境变量指过去即可（解析口径见 `poc/_realdata.py`）：
+
+```bash
+export SPECTRA_REALDATA="D:/Dev/Projects/spectro-acq/现场验证_SR430快照"
+env/Scripts/python.exe poc/p3_uncertainty_acceptance.py
+env/Scripts/python.exe poc/p4_index_acceptance.py
+env/Scripts/python.exe poc/p15_moments_acceptance.py
+env/Scripts/python.exe poc/s1_acceptance.py
+env/Scripts/python.exe poc/s2b_capability_acceptance.py
+```
+
+| 判据 | 结果 |
+| --- | --- |
+| p3 A4 原生 σ 不被重建覆盖 | PASS |
+| p3 B1 真实文件 σ 与 cps/√N 逐点一致（4 个文件） | PASS（最大相对误差 0） |
+| p3 B2 反解积分时间与文件头一致 | PASS（1.3422 s vs 1.3422 s；0.3356 s vs 0.3355 s） |
+| p3 C1/C2 时间轴与点数不足不误报 | PASS（verdict=unknown） |
+| p4 索引（含真实数据） | 19/19 通过 |
+| p15 E 组（真实宽扫谱） | 实跑通过（合计 31/31，8 条记录项） |
+| s1 九组真实文件 | 9/9 匹配，哈希一致 |
+| s2b 能力禁用 | all_passed |
+
+**仍然缺数据的两项**（不是软件问题，是本机没有那份文件）：
+
+- p3 D1 与 s4 依赖对照工作簿 `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx`
+  —— 全盘搜索不存在；`spectro-acq` 下有同系列的其它工作簿，但**不是同一份**，
+  换文件等于换判据，所以保持 SKIP。
+- p9 的 G 组与 p10 的 F 组依赖 `_work_realdata/in/波长测定数据汇总.xlsx` —— 同样不存在。
+
+顺带修正：p9 / p10 原先把"真实数据不在"记成 **PASS**，与"跳过 ≠ 通过"的纪律冲突；
+现已改为记 SKIP 并从通过数里剔除（p9 35 项跳过 1，p10 39/39 跳过 4）。
