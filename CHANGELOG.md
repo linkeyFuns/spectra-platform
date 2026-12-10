@@ -8,6 +8,26 @@
 
 ---
 
+## [未发版] 给外部数字孪生的导出口径 - 2026-12-10
+
+**新增 `spectra_core/integration.py`**：把"给外部系统的换算与拒绝条件"集中成一处，
+输出单位显式、未知即留空的载荷（纯 dict，可 JSON 化）：
+
+- 波长同时给 nm 与 m（m 由 nm 换算）；
+- 计数只在单位本身是计数、或积分时间已知时给；否则不给并标 `counts_available=False`，
+  `require_counts=True` 时直接拒绝——**不编造**；
+- 方差 = σ²（counts²）；σ 未知的点给 `None`（不是 0）并列入 `sigma_unknown_index`；
+  计数率且积分时间未知时方差标 `unavailable`；
+- 暗谱状态可读；已扣过还要求再扣 → 拒绝（重复扣暗谱在数值上等于把本底扣两遍，
+  而且看不出来）；
+- 身份随载荷走（`measurement_id` / `processing_id` / `semantic_sha256` / `raw_hash` /
+  `sigma_policy`）；没跑过配方时 `processing_id` 是 `None`，不编造。
+
+新增 `poc/p22_twin_export_acceptance.py`（9/9）。契约与 ArSpecTwin 侧的建议见
+`docs/development/ARSPECTWIN_INTEGRATION.md`；**ArSpecTwin 仓库本轮未做任何修改**。
+
+---
+
 ## [未发版] 普通 wheel 可在隔离环境安装 - 2026-12-10
 
 **数据目录随包分发。** `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` 现在都是包

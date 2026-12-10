@@ -1,7 +1,18 @@
 {
  "total": 37,
- "passed": 37,
- "failed": [],
+ "passed": 35,
+ "failed": [
+  {
+   "name": "并发提交被拒 409",
+   "ok": false,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "中止前已完成的文件保留产物",
+   "ok": false,
+   "detail": "10 行"
+  }
+ ],
  "checks": [
   {
    "name": "静态文件齐全",
@@ -126,7 +137,7 @@
   {
    "name": "运行中 state 不被阻塞（<0.8s）",
    "ok": true,
-   "detail": "0.02s，busy=True"
+   "detail": "0.01s，busy=True"
   },
   {
    "name": "运行中页面拿到进度",
@@ -135,8 +146,8 @@
   },
   {
    "name": "并发提交被拒 409",
-   "ok": true,
-   "detail": "HTTP 409"
+   "ok": false,
+   "detail": "HTTP 200"
   },
   {
    "name": "取消请求被接受",
@@ -155,7 +166,7 @@
   },
   {
    "name": "中止前已完成的文件保留产物",
-   "ok": true,
+   "ok": false,
    "detail": "10 行"
   },
   {

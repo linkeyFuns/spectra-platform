@@ -58,6 +58,9 @@ Phase 1 验收门槛（全部满足才算完成）：
 方向：基于稳定契约的薄 Python SDK；ArSpecTwin `backend` 薄适配
 `Registry + Pipeline + Recipe`，明确米/纳米、counts/cps、σ/variance、mask、
 暗谱是否已扣与配置哈希，**禁止重复扣暗谱**；多维数据。
+**已落地平台侧接缝**：`spectra_core/integration.py` 把上述口径集中成一处
+（单位显式、未知即留空、拒绝重复扣暗谱），ArSpecTwin 侧只需做映射；
+对方仓库本轮未改，契约见 `docs/development/ARSPECTWIN_INTEGRATION.md`。
 门槛：SDK 不重写科学内核；集成侧不复制任何算法实现。
 
 ## 需要用户后续提供

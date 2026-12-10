@@ -23,6 +23,7 @@
 | P1-07 | 普通 wheel 打包与隔离环境安装 | 高 | Phase 2 门槛 | VERIFIED | 数据目录成为包 + package-data；`poc/p21_wheel_acceptance.py` 在隔离 venv 实跑 7/7（注册表/插件/全链路/清单/参考谱线/界面静态资源） |
 | P1-08 | 输出指纹与陈旧提示（配置变化不重算，但必须明说） | 中 | P1-01 | VERIFIED | `poc/p20_cache_acceptance.py` G2/G4（11/11）；清单与状态都记 `output_signature` |
 | P1-09 | 配置变化时自动重画（不重算科学） | 中 | Phase 2 | PENDING | 当前只能靠 `--no-resume` 重跑；自动重画需要能持久化处理结果 |
+| P2-01 | 外部数字孪生导出口径（ArSpecTwin 薄适配的平台侧） | 高 | P1-07 | VERIFIED | `spectra_core/integration.py` + `poc/p22_twin_export_acceptance.py`（9/9）；契约与对方侧建议见 `docs/development/ARSPECTWIN_INTEGRATION.md`。**ArSpecTwin 仓库未改** |
 
 ## Phase 1 验收门槛对照
 

@@ -1,0 +1,51 @@
+{
+ "poc": "P22 twin export",
+ "all_passed": true,
+ "checks": [
+  {
+   "check": "T1 波长双单位一致（m = nm × 1e-9）",
+   "ok": true,
+   "detail": "n=120 首点 nm=400.0 m=4.0000000000000003e-07"
+  },
+  {
+   "check": "T2 计数率 + 积分时间已知 → 计数由值×积分时间换算",
+   "ok": true,
+   "detail": "dwell=1.0 counts[0]=571.0 values[0]=571.0"
+  },
+  {
+   "check": "T2b 积分时间未知 → 不给计数（不编造）",
+   "ok": true,
+   "detail": "counts=None available=False variance_unit=unavailable"
+  },
+  {
+   "check": "T3 要计数却拿不到 → 拒绝",
+   "ok": true,
+   "detail": "code=COUNTS_UNAVAILABLE"
+  },
+  {
+   "check": "T4 方差=σ^2（counts^2）；σ 未知的点给 None 并单列",
+   "ok": true,
+   "detail": "var[0]=570.9999999999999 var[3]=None unknown=[3]"
+  },
+  {
+   "check": "T5 单位本身是计数 → 计数与方差直接由 σ^2 给",
+   "ok": true,
+   "detail": "var[0]=570.9999999999999 sigma[0]=23.89560629069704"
+  },
+  {
+   "check": "T6 暗谱状态可读；已扣再扣 → 拒绝",
+   "ok": true,
+   "detail": "未扣=False 已扣=True 再扣=DARK_ALREADY_SUBTRACTED"
+  },
+  {
+   "check": "T7 处理后身份齐全；未处理不编造处理身份；缺测量身份 → 拒绝",
+   "ok": true,
+   "detail": "处理后=['measurement_id', 'processing_id', 'semantic_sha256', 'raw_hash', 'sigma_policy', 'object_id'] 未处理 processed=False code=NO_MEASUREMENT_ID"
+  },
+  {
+   "check": "T8 横轴不是波长 → 拒绝",
+   "ok": true,
+   "detail": "code=AXIS_NOT_WAVELENGTH"
+  }
+ ]
+}
