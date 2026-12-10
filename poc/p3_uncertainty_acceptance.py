@@ -489,6 +489,17 @@ def main():
             [('None' if s is None else 'ok') for s in m9.sigma],
             det9.get('status'), 'SIGMA_POINTS_UNKNOWN' in codes9))
 
+    # ---------- Z10 σ 全部已知时不得误报 ----------
+    # 诊断看的是 σ 列本身：按积分时间重建 σ 的文件没有计数列，状态全是 unknown，
+    # 但 σ 是已知的——不能因为"状态不是 known"就报"σ 未知"。
+    codes_known = {d.get('code') for d in o1.diagnostics}
+    add('Z10 σ 全部已知时不误报"σ 未知"',
+        'SIGMA_POINTS_UNKNOWN' not in codes_known
+        and all(s is not None for s in (o1.measures[0].sigma or [])),
+        '误报=%s 全部已知=%s' % (
+            'SIGMA_POINTS_UNKNOWN' in codes_known,
+            all(s is not None for s in (o1.measures[0].sigma or []))))
+
     # ---------- 汇总 ----------
     # 跳过项不进 all_passed：跳过不是通过，也不算失败。
     n_skip = sum(1 for c in CHECKS if c.get('skip'))

@@ -1,7 +1,7 @@
 {
  "poc": "P3 uncertainty semantics",
  "all_passed": true,
- "skipped": 6,
+ "skipped": 1,
  "checks": [
   {
    "check": "A1 整数计数判为 poisson 且 σ=√N",
@@ -20,33 +20,28 @@
   },
   {
    "check": "A4 原生 σ 不被重建覆盖",
-   "ok": null,
-   "skip": true,
-   "detail": "真实数据快照未提供"
+   "ok": true,
+   "detail": "origin=native unchanged=True"
   },
   {
    "check": "B1 真实文件 σ 与 cps/√N 逐点一致",
-   "ok": null,
-   "skip": true,
-   "detail": "真实数据快照未提供"
+   "ok": true,
+   "detail": "files=4 max_rel_err=0.00e+00"
   },
   {
    "check": "B2 反解积分时间与文件头一致",
-   "ok": null,
-   "skip": true,
-   "detail": "真实数据快照未提供"
+   "ok": true,
+   "detail": "spectrum_202 T=1.3422s vs 声明1.3422s; spectrum_200 T=0.3356s vs 声明0.3355s"
   },
   {
    "check": "C1 时间轴不误报 σ 偏小",
-   "ok": null,
-   "skip": true,
-   "detail": "真实数据快照未提供"
+   "ok": true,
+   "detail": "verdict=unknown ratio=None"
   },
   {
    "check": "C2 点数不足不报",
-   "ok": null,
-   "skip": true,
-   "detail": "真实数据快照未提供"
+   "ok": true,
+   "detail": "verdict=unknown"
   },
   {
    "check": "D1 峰表噪声过滤",
@@ -103,6 +98,11 @@
    "check": "Z9 负/非整数/缺失计数分别记状态，σ 一律未知",
    "ok": true,
    "detail": "σ=['ok', 'None', 'None', 'None', 'None', 'ok'] status=['known', 'negative', 'non_integer', 'missing', 'zero', 'known'] 诊断=True"
+  },
+  {
+   "check": "Z10 σ 全部已知时不误报\"σ 未知\"",
+   "ok": true,
+   "detail": "误报=False 全部已知=True"
   }
  ],
  "metrics": {

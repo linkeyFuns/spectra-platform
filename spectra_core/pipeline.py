@@ -402,13 +402,20 @@ def validate(ctx, obj):
                      ';'.join('%.3f-%.3f' % (a, b) for a, b in holes),
                      u'采样网格断裂 %d 处：该段不插值、不参与比较，出图断开'
                      % len(holes))
-    # 计数不可用（零/负/非整数/缺失）导致 σ 未知的点，必须在导入阶段点名：
-    # 只在 σ 列里留空格子，用户看不到"为什么空"。
+    # σ 真的缺失的点必须在导入阶段点名：只在 σ 列里留空格子，用户看不到"为什么空"。
+    # 判据看的是**σ 列本身**（有没有 None），不是 sigma_detail 的状态——按积分时间
+    # 重建 σ 的文件没有计数列，状态全是 unknown，但 σ 是已知的，不能误报。
     for name, det in (obj.extensions.get('sigma_detail') or {}).items():
+        me = next((m for m in obj.measures if m.name == name), None)
+        if me is None or not me.sigma:
+            continue
+        statuses = det.get('status') or []
         tally = {}
-        for st in (det.get('status') or []):
-            if st != 'known':
-                tally[st] = tally.get(st, 0) + 1
+        for i, s in enumerate(me.sigma):
+            if s is not None:
+                continue
+            st = statuses[i] if i < len(statuses) else 'unknown'
+            tally[st] = tally.get(st, 0) + 1
         if tally:
             obj.diag('SIGMA_POINTS_UNKNOWN', 'maintenance', 'sigma',
                      '%s %s' % (name, ','.join('%s=%d' % kv

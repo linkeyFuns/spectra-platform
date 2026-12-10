@@ -15,7 +15,7 @@
 | P1-00 | 冻结身份/指纹/σ/发布兼容规范 | 高 | P0-01 | VERIFIED | `docs/development/DECISIONS.md` |
 | P1-01 | 统一处理指纹与缓存失效 | 高 | P1-00 | VERIFIED | `poc/p20_cache_acceptance.py`（12/12，含参考谱线正例、无关模板反例与输出指纹）、`poc/p2_batch_acceptance.py`（14/14） |
 | P1-02 | 稳定对象身份与版本关系 | 高 | P1-00 | VERIFIED | `poc/p19_identity_acceptance.py`（9/9，含相同语义跨文件与同 raw hash 不同解析语义） |
-| P1-03 | 低计数/零计数与 σ 传播 | 高 | P1-00 | VERIFIED | `poc/p3_uncertainty_acceptance.py`（19 项，6 项 SKIP；含全零 σ 列与负/非整数/缺失计数）、`poc/p15`、`poc/p10` |
+| P1-03 | 低计数/零计数与 σ 传播 | 高 | P1-00 | VERIFIED | `poc/p3_uncertainty_acceptance.py`（20 项，6 项 SKIP；含全零 σ 列、负/非整数/缺失计数与防误报）、`poc/p15`、`poc/p10` |
 | P1-04 | 输出唯一性与原子发布 | 高 | P1-00 | VERIFIED | `poc/p18_publish_acceptance.py`（14/14，含发布窗口中途失败、并发写与旧状态不迁移） |
 | P1-05a | 真实数据判据（A4/B1/B2/C1/C2、p4、p15 E 组、s1、s2b） | 高 | 现场快照 | VERIFIED | 本机快照 `spectro-acq/现场验证_SR430快照`（`SPECTRA_REALDATA`）；结果见 `VALIDATION.md` §5 |
 | P1-05b | 依赖对照工作簿的判据（p3 D1、s4、p9 G 组、p10 F 组） | 高 | 两份工作簿 | **BLOCKED** | `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` 与 `_work_realdata/in/波长测定数据汇总.xlsx` 全盘不存在；换文件等于换判据，保持 SKIP |
