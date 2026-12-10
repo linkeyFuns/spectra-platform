@@ -17,7 +17,7 @@
 | P1-02 | 稳定对象身份与版本关系 | 高 | P1-00 | VERIFIED | `poc/p19_identity_acceptance.py`（9/9，含相同语义跨文件与同 raw hash 不同解析语义） |
 | P1-03 | 低计数/零计数与 σ 传播 | 高 | P1-00 | VERIFIED | `poc/p3_uncertainty_acceptance.py`（20 项，6 项 SKIP；含全零 σ 列、负/非整数/缺失计数与防误报）、`poc/p15`、`poc/p10` |
 | P1-04 | 输出唯一性与原子发布 | 高 | P1-00 | VERIFIED | `poc/p18_publish_acceptance.py`（15/15，含发布窗口中途失败、目录锁、旧状态不迁移、列不齐报错） |
-| P1-05a | 真实数据判据（A4/B1/B2/C1/C2、p4、p15 E 组、s1、s2b） | 高 | 现场快照 | VERIFIED | 本机快照 `spectro-acq/现场验证_SR430快照`（`SPECTRA_REALDATA`）；结果见 `VALIDATION.md` §5 |
+| P1-05a | 真实数据判据（A4/B1/B2/C1/C2、p4、p15 E 组、s1、s2b） | 高 | 现场快照 | VERIFIED | 本机快照 `现场验证_SR430快照`（在采集系统仓库下，用 `SPECTRA_REALDATA` 指过去）；结果见 `VALIDATION.md` §5 |
 | P1-05b | 依赖对照工作簿的判据（p3 D1、s4、p9 G 组、p10 F 组） | 高 | 两份工作簿 | **BLOCKED** | `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` 与 `_work_realdata/in/波长测定数据汇总.xlsx` 全盘不存在；换文件等于换判据，保持 SKIP |
 | P1-06 | 版本号提升到 0.22.0 | 中 | — | VERIFIED | `VERSION` / `pyproject.toml` / README 已同步为 0.22.0；p17 D3 随之断言 0.22.0（17/17）。**未发布 Release、未推送** |
 | P1-07 | 普通 wheel 打包与隔离环境安装 | 中 | Phase 2 门槛 | PENDING | 已实跑构建：wheel 顶层只有 `adapters / spectra_core / spectra_ui`，六个数据目录都不在包内（`out/phase0/wheel/`）；隔离环境安装验证未做 |

@@ -16,6 +16,18 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE = os.path.dirname(REPO)
 
 
+def _variants(path):
+    """同一路径的几种写法：原样、正斜杠、以及 repr 里转义过的双反斜杠。
+
+    判据的 detail 常是 `str(dict)` 的结果，路径里的反斜杠被 repr 成了两个；
+    只替换单反斜杠形式会漏掉它——这正是"命中数 0"的假阴性来源。
+    """
+    out = [path, path.replace('\\', '/')]
+    if '\\' in path:
+        out.append(path.replace('\\', '\\\\'))
+    return out
+
+
 def _pairs(extra_paths=()):
     subs = []
     for path, token in ((tempfile.gettempdir(), '<TMP>'),
@@ -23,14 +35,12 @@ def _pairs(extra_paths=()):
                         (REPO, '<REPO>'),
                         (WORKSPACE, '<WORKSPACE>')):
         if path:
-            subs.append((path, token))
-            subs.append((path.replace('\\', '/'), token))
+            subs += [(v, token) for v in _variants(path)]
     for path in extra_paths or ():
         if path:
-            subs.append((str(path), '<PATH>'))
-            subs.append((str(path).replace('\\', '/'), '<PATH>'))
+            subs += [(v, '<PATH>') for v in _variants(str(path))]
     # 长路径先替换，避免短前缀把长路径切碎
-    return sorted(subs, key=lambda kv: -len(kv[0]))
+    return sorted(set(subs), key=lambda kv: -len(kv[0]))
 
 
 def sanitize(value, extra_paths=()):

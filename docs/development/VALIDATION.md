@@ -1,6 +1,6 @@
 # 验证记录（实跑）
 
-环境：`D:/Dev/Projects/spectra-platform`，分支 `fix/phase0-phase1-reliability`，
+环境：仓库根（本地克隆），分支 `fix/phase0-phase1-reliability`，
 Python 3.13.17，numpy 2.5.5，scipy 1.18.1，matplotlib 3.11.2，openpyxl 3.1.5。
 日期：2026-12-10。
 
@@ -10,7 +10,7 @@ Python 3.13.17，numpy 2.5.5，scipy 1.18.1，matplotlib 3.11.2，openpyxl 3.1.5
 ## 1. 命令与结果
 
 ```bash
-cd D:/Dev/Projects/spectra-platform
+cd <仓库根>
 env/Scripts/python.exe -m ruff check .                       # All checks passed
 env/Scripts/python.exe -m spectra_core.cli summary          # 注册表可加载
 env/Scripts/python.exe -m spectra_core.cli plugins          # 插件 ok=true
@@ -92,7 +92,7 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
   工作区 → `<WORKSPACE>`、脚本临时工作目录 → `<PATH>`；只替换路径，不动数值与判据文字。
 - 曾有一次提交把含本机路径的结果 JSON 带进了仓库（当时的校验用了错误的 grep 转义，
   报"命中数 0"是假阴性）。已修掉，并对 HEAD 上 30 份结果 JSON 做严格扫描：
-  `C:\Users` / `D:\Dev` / `AppData\Local` 命中数均为 0。
+  个人主目录、工作区与应用数据目录的路径命中数均为 0。
 - 只含真实数据的**文件名**（这些文件名本来就写在 `poc/p3_uncertainty_acceptance.py`
   等脚本里）；完整副本另存 `out/phase1/evidence/`（`out/` 已被 `.gitignore` 忽略）。
 
@@ -104,11 +104,11 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 
 ## 5. 真实数据快照（本轮新发现并实跑）
 
-本机存在现场快照：`D:/Dev/Projects/spectro-acq/现场验证_SR430快照`（2712 个文件，102 MB），
+本机存在现场快照：`现场验证_SR430快照`（在采集系统仓库下，2712 个文件，102 MB），
 仓库里没有、也不该有。用环境变量指过去即可（解析口径见 `poc/_realdata.py`）：
 
 ```bash
-export SPECTRA_REALDATA="D:/Dev/Projects/spectro-acq/现场验证_SR430快照"
+export SPECTRA_REALDATA="<采集系统仓库>/现场验证_SR430快照"
 env/Scripts/python.exe poc/p3_uncertainty_acceptance.py
 env/Scripts/python.exe poc/p4_index_acceptance.py
 env/Scripts/python.exe poc/p15_moments_acceptance.py
@@ -132,12 +132,12 @@ env/Scripts/python.exe poc/s2b_capability_acceptance.py
 **仍然缺数据的两项**（不是软件问题，是本机没有那份文件）：
 
 - p3 D1 与 s4 依赖对照工作簿 `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx`
-  —— 全盘搜索不存在；`spectro-acq` 下有同系列的其它工作簿，但**不是同一份**，
+  —— 全盘搜索不存在；采集系统仓库下有同系列的其它工作簿，但**不是同一份**，
   换文件等于换判据，所以保持 SKIP。
 - p9 的 G 组与 p10 的 F 组依赖 `_work_realdata/in/波长测定数据汇总.xlsx` —— 同样不存在。
 - s2 需要 `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` 与两份结论 md
   （`峰指认对比_三块Al靶_数据处理方案_20261112.md`、`峰指认结论表_三块Al靶_20261112.md`）；
-  `spectro-acq` 下只有同名的 **xlsx**（`峰指认对比_三块Al靶_数据处理方案_20261112.xlsx`），
+  采集系统仓库下只有同名的 **xlsx**（`峰指认对比_三块Al靶_数据处理方案_20261112.xlsx`），
   两份 md 与原始工作簿都不存在。
 
 顺带修正：p9 / p10 原先把"真实数据不在"记成 **PASS**，与"跳过 ≠ 通过"的纪律冲突；

@@ -1,6 +1,6 @@
 # 现状审计（Phase 0）
 
-审计对象：`spectra-platform` 本地仓库 `D:/Dev/Projects/spectra-platform`
+审计对象：`spectra-platform` 本地仓库（仓库根，下同）
 基线提交：`e042f80`（`main`，v0.21.0），开发分支 `fix/phase0-phase1-reliability`
 审计时间：2026-12-10
 
@@ -85,7 +85,7 @@ CLI (spectra_core/cli.py) ─┐
 
 ## 5. 已知限制（不得在文档或报告里被说成"已解决"）
 
-1. 真实实验数据：本机存在现场快照 `spectro-acq/现场验证_SR430快照`（不在本仓库内），
+1. 真实实验数据：本机存在现场快照 `现场验证_SR430快照`（在采集系统仓库下，不在本仓库内），
    用 `SPECTRA_REALDATA` 指过去后，p3 的 A4/B1/B2/C1/C2、p4、p15 的 E 组、s1、s2b
    已实跑通过（见 `VALIDATION.md` §5）。**仍缺**两份对照工作簿
    （`_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx`、`_work_realdata/in/波长测定数据汇总.xlsx`），
