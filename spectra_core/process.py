@@ -128,7 +128,36 @@ def write_report(path, res, recipe, files, notes, stem, title=None,
 def process_file(path, recipe, registry, outdir, stem=None, plot=True,
                  measure=None, pipeline=None, render_lock=None,
                  plot_style=None, dark=None, source_id=None,
-                 measurement_id=None, dataset_id=None, cache_lookup=None):
+                 measurement_id=None, dataset_id=None, cache_lookup=None,
+                 locked=False):
+    """处理一个文件的**全部**对象并落盘；返回逐谱结果列表。
+
+    写产物前先拿**输出目录锁**：同一目录同时只允许一个写者，第二个立即失败并抛
+    `publish.OutputBusy`（不排队、不静默交错）。批处理自己已经持有这把锁，
+    所以传 `locked=True` 跳过重复加锁。
+
+    其余语义见 `_process_file`。
+    """
+    if locked or not outdir:
+        return _process_file(
+            path, recipe, registry, outdir, stem=stem, plot=plot,
+            measure=measure, pipeline=pipeline, render_lock=render_lock,
+            plot_style=plot_style, dark=dark, source_id=source_id,
+            measurement_id=measurement_id, dataset_id=dataset_id,
+            cache_lookup=cache_lookup)
+    with publish.lock_dir(outdir):
+        return _process_file(
+            path, recipe, registry, outdir, stem=stem, plot=plot,
+            measure=measure, pipeline=pipeline, render_lock=render_lock,
+            plot_style=plot_style, dark=dark, source_id=source_id,
+            measurement_id=measurement_id, dataset_id=dataset_id,
+            cache_lookup=cache_lookup)
+
+
+def _process_file(path, recipe, registry, outdir, stem=None, plot=True,
+                  measure=None, pipeline=None, render_lock=None,
+                  plot_style=None, dark=None, source_id=None,
+                  measurement_id=None, dataset_id=None, cache_lookup=None):
     """处理一个文件的**全部**对象并落盘；返回逐谱结果列表，从不抛异常。
 
     为什么返回列表：一个文件可能是宽表（一列轴并排多条谱）。硬合并成一条会
@@ -364,7 +393,8 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
 def process_one(path, recipe, registry, outdir, stem=None, plot=True,
                 measure=None, pipeline=None, render_lock=None,
                 plot_style=None, dark=None, source_id=None,
-                measurement_id=None, dataset_id=None, cache_lookup=None):
+                measurement_id=None, dataset_id=None, cache_lookup=None,
+                locked=False):
     """单对象入口（兼容旧调用）：宽表时只处理第一条。
 
     需要全部谱的调用方用 `process_file`——批处理已改用它。
@@ -374,7 +404,7 @@ def process_one(path, recipe, registry, outdir, stem=None, plot=True,
                         render_lock=render_lock, plot_style=plot_style,
                         dark=dark, source_id=source_id,
                         measurement_id=measurement_id, dataset_id=dataset_id,
-                        cache_lookup=cache_lookup)[0]
+                        cache_lookup=cache_lookup, locked=locked)[0]
 
 
 def _one_line(e, limit=300):

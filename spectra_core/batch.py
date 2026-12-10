@@ -269,7 +269,7 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
                                render_lock=render_lock, plot_style=plot_style,
                                dark=dark, source_id=source_id,
                                measurement_id=measurement_id, dataset_id=dataset_id,
-                               cache_lookup=cache_lookup)
+                               cache_lookup=cache_lookup, locked=True)
         entry['results'] = results
         # 文件级分组取"最坏"的那个谱：只要有谱没产出，这个文件就不算跑完。
         # 逐谱明细完整留在 results 里，报告与清单都按谱列出。

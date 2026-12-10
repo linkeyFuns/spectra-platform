@@ -86,7 +86,9 @@
 - CSV 表头集中唯一化（覆盖 `X` 与 `X_sigma`、重复曲线名等碰撞），并记
   `CSV_HEADER_COLLISION` 诊断——表头重复会让读回时**静默丢列**。
 - 输出目录用 OS 文件锁（Windows `msvcrt`、POSIX `fcntl`）；第二个写者**立即失败**
-  并报 `OUTPUT_BUSY`，不排队、不静默交错。
+  并报 `OUTPUT_BUSY`，不排队、不静默交错。**单文件入口与批处理拿的是同一把锁**
+  （批处理已在顶层持有，内部传 `locked=True` 避免重复加锁）；CLI `run`/`batch`
+  都把 `OUTPUT_BUSY` 报成明确的错误而不是堆栈。
 - 状态/汇总/报告/清单一律"唯一临时文件 + `os.replace`"，不再用固定 `.tmp` 名。
 
 ## D8 兼容与迁移

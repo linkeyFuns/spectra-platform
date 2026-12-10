@@ -107,6 +107,26 @@ def _run(args):
               file=sys.stderr)
 
     p = Pipeline(registry=registry)
+    from . import publish
+    try:
+        rows = _run_files(args, files, recipe, registry, style, dspec, p)
+    except publish.OutputBusy as e:
+        # 另一个写者正占着这个输出目录：立即失败并说清原因，不排队、不覆盖。
+        print(json.dumps({'error': str(e), 'code': e.code},
+                         ensure_ascii=False, indent=1))
+        return 2
+
+    ok = sum(1 for r in rows if r['status'] == 'ok')
+    print(u'完成 %d/%d；输出目录：%s' % (ok, len(rows), args.out))
+    if args.json:
+        with open(args.json, 'w', encoding='utf-8') as f:
+            json.dump({'recipe': recipe.name, 'rows': rows},
+                      f, ensure_ascii=False, indent=1)
+    return 0 if ok == len(rows) else 1
+
+
+def _run_files(args, files, recipe, registry, style, dspec, pipeline):
+    """逐文件处理并落盘；产物前缀同名时加序号（人工逐个看时的习惯）。"""
     rows, used = [], set()
     for path in files:
         base = process_mod.safe_stem(path)
@@ -118,19 +138,12 @@ def _run(args):
         row.update(process_mod.process_one(
             path, recipe, registry, args.out,
             stem=os.path.join(args.out, base),
-            plot=not args.no_plot, measure=args.measure, pipeline=p,
+            plot=not args.no_plot, measure=args.measure, pipeline=pipeline,
             plot_style=style, dark=dspec))
         row['outputs'] = [os.path.basename(v) for v in row['outputs']]
         rows.append(row)
         print(u'[%s] %s' % (row['status'], row['path']))
-
-    ok = sum(1 for r in rows if r['status'] == 'ok')
-    print(u'完成 %d/%d；输出目录：%s' % (ok, len(rows), args.out))
-    if args.json:
-        with open(args.json, 'w', encoding='utf-8') as f:
-            json.dump({'recipe': recipe.name, 'rows': rows},
-                      f, ensure_ascii=False, indent=1)
-    return 0 if ok == len(rows) else 1
+    return rows
 
 
 def _darks(args):

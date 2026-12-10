@@ -225,33 +225,30 @@ def main():
     add('C3 换配方两代产物并排存在、互不覆盖',
         len(curves) == 2, 'curves=%s' % curves)
 
-    # ---------- C4 并发两个对象写同一目录：各自完整、互不干扰 ----------
-    import threading
+    # ---------- C4 单文件写入同样拿目录锁：第二个写者立即失败 ----------
+    # 规范要求"输出目录"整体加锁，而不只是批处理：单文件入口也必须快速失败，
+    # 否则两个 `spectra run` 会静默交错。锁释放后同一目录照常可写。
     out4 = os.path.join(tmp, 'out4')
     os.makedirs(out4, exist_ok=True)
-    res4 = {}
-
-    def worker(name):
-        res4[name] = process_file(src, reg.recipe('standard_single'), reg,
-                                  out4, stem=os.path.join(out4, name),
-                                  plot=False)
-
-    threads = [threading.Thread(target=worker, args=(n,)) for n in ('a', 'b')]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    ok4 = (len(res4) == 2
-           and all(v[0]['status'] == 'ok' for v in res4.values())
-           and all(publish.manifest_intact(v[0]['manifest'],
-                                           v[0]['processing_id'])
-                   for v in res4.values())
-           and not leftovers(out4))
-    add('C4 并发写同一目录：两份清单各自完整、无临时残留', ok4,
-        'status=%s intact=%s 残留=%s' % (
-            [v[0]['status'] for v in res4.values()],
-            [publish.manifest_intact(v[0]['manifest'], v[0]['processing_id'])
-             for v in res4.values()], leftovers(out4)))
+    busy4, code4 = False, ''
+    with publish.lock_dir(out4):
+        try:
+            process_file(src, reg.recipe('standard_single'), reg, out4,
+                         stem=os.path.join(out4, 'a'), plot=False)
+        except publish.OutputBusy as e:
+            busy4, code4 = True, getattr(e, 'code', '')
+    rows4 = process_file(src, reg.recipe('standard_single'), reg, out4,
+                         stem=os.path.join(out4, 'a'), plot=False)
+    add('C4 单文件写入也拿目录锁：第二个写者立即失败；锁释放后正常写入',
+        busy4 and code4 == 'OUTPUT_BUSY' and rows4[0]['status'] == 'ok'
+        and publish.manifest_intact(rows4[0]['manifest'],
+                                    rows4[0]['processing_id'])
+        and not leftovers(out4),
+        'busy=%s code=%s 释放后 status=%s intact=%s 残留=%s' % (
+            busy4, code4, rows4[0]['status'],
+            publish.manifest_intact(rows4[0]['manifest'],
+                                    rows4[0]['processing_id']),
+            leftovers(out4)))
 
     # ---------- D1/D2 表头唯一化 ----------
     obj = new_object('mem.csv', 'deadbeef', 0)
