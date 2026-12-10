@@ -1,0 +1,66 @@
+{
+ "poc": "P20 cache fingerprint",
+ "all_passed": true,
+ "checks": [
+  {
+   "check": "F1 换配方 → 处理身份变",
+   "ok": true,
+   "detail": "proc-49094c3 vs proc-4a8133f"
+  },
+  {
+   "check": "F2 改显式参数 → 处理身份变",
+   "ok": true,
+   "detail": "param=max_value"
+  },
+  {
+   "check": "F3 改算子默认参数（同版本号）→ 处理身份变",
+   "ok": true,
+   "detail": "改后=proc-a371f9d 还原=proc-49094c3"
+  },
+  {
+   "check": "F4 算子实现代码变（id/version 不变）→ 处理身份变",
+   "ok": true,
+   "detail": "改后=proc-014a23f"
+  },
+  {
+   "check": "F5 导入语义签名变（模板/规则/解析器内容）→ 处理身份变",
+   "ok": true,
+   "detail": "改后=proc-efe2370"
+  },
+  {
+   "check": "F6 暗谱内容变 → 重算（未变时跳过）",
+   "ok": true,
+   "detail": "首次 ok=1 未变 skipped=1 变后 ok=1 skipped=0"
+  },
+  {
+   "check": "F7 参考谱线数据变 → 处理身份变",
+   "ok": true,
+   "detail": "proc-789415a → proc-e3e8416"
+  },
+  {
+   "check": "G1 挪动/改名 → 处理身份不变 → 跳过",
+   "ok": true,
+   "detail": "skipped=1 ok=0"
+  },
+  {
+   "check": "G2 换绘图样式 → 科学处理身份不变 → 跳过",
+   "ok": true,
+   "detail": "skipped=1 ok=0（样式不混入科学指纹；需要重画时用 --no-resume）"
+  },
+  {
+   "check": "G4 配置变化被明确标出；按新配置重算后提示消失",
+   "ok": true,
+   "detail": "变后 stale=True 报告有提示=True 重算 ok=1 重算后续跑 stale=False"
+  },
+  {
+   "check": "G3 无关模板变化不改处理身份；模板内容变化必须改",
+   "ok": true,
+   "detail": "无关=proc-49094c3/proc-49094c3 模板改后=proc-f5f5b9d"
+  },
+  {
+   "check": "E1 处理身份由测量身份 + 语义 + 导入/配方签名共同决定",
+   "ok": true,
+   "detail": "semantic=763c6b662d1d"
+  }
+ ]
+}

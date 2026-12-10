@@ -92,7 +92,9 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
   只含真实数据的**文件名**——这些文件名本来就写在 `poc/p3_uncertainty_acceptance.py`
   等脚本里。因此保留为这一轮的实跑证据，不回滚；完整副本另存 `out/phase1/evidence/`
   （`out/` 已被 `.gitignore` 忽略）。
-- 新增的 p18/p19/p20 结果 JSON 含本机临时目录名，**不提交**（同样只在 `out/phase1/evidence/` 留证）。
+- 新增的 p18/p19/p20 结果 JSON 经 `poc/_evidence.py` 脱敏（临时目录 → `<TMP>`、
+  用户目录 → `<HOME>`、脚本临时工作目录 → `<PATH>`）后**随仓库提交**，
+  与既有的 `p17_result.json` 同一口径；原始副本另存 `out/phase1/evidence/`。
 
 ## 4. 证据位置
 

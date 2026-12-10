@@ -28,6 +28,7 @@ PLATFORM = os.path.dirname(HERE)
 sys.path.insert(0, PLATFORM)
 
 from spectra_core import publish, report as report_mod              # noqa: E402
+from _evidence import sanitize                                       # noqa: E402
 from spectra_core.batch import run_batch                           # noqa: E402
 from spectra_core.model import Axis, Measure, new_object, sha256_file  # noqa: E402
 from spectra_core.process import process_file, unique_stem         # noqa: E402
@@ -292,7 +293,7 @@ def main():
            'checks': CHECKS}
     with open(os.path.join(HERE, 'p18_result.json'), 'w', encoding='utf-8',
               newline='\n') as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+        json.dump(sanitize(out, [tmp]), f, ensure_ascii=False, indent=1)
     print('-' * 60)
     print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))
     shutil.rmtree(tmp, ignore_errors=True)

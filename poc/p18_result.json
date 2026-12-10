@@ -1,0 +1,81 @@
+{
+ "poc": "P18 publish",
+ "all_passed": true,
+ "checks": [
+  {
+   "check": "A1 清单列出全部产物且逐个校验通过",
+   "ok": true,
+   "detail": "files=3 intact=True"
+  },
+  {
+   "check": "A2 中途失败不动上一代、且不留临时产物",
+   "ok": true,
+   "detail": "status=failed 目录未变=True 残留=[]"
+  },
+  {
+   "check": "A3 产物被改动 → 清单判定这一代不完整",
+   "ok": true,
+   "detail": "篡改后 intact=False 还原后 intact=True"
+  },
+  {
+   "check": "A4 发布中途失败 → 清单不动、这一代判不一致、不留临时产物",
+   "ok": true,
+   "detail": "status=failed 清单未变=True intact=False 残留=[]"
+  },
+  {
+   "check": "B1 第二个写者立即失败并报 OUTPUT_BUSY",
+   "ok": true,
+   "detail": "busy=True code=OUTPUT_BUSY waited=0.00s"
+  },
+  {
+   "check": "B2 续跑全跳过且逐对象产物字节不变",
+   "ok": true,
+   "detail": "首次 ok=1 续跑 skipped=1 产物=4 字节不变=True"
+  },
+  {
+   "check": "B3 产物被篡改 → 该对象重算（不沿用旧代）",
+   "ok": true,
+   "detail": "ok=1 skipped=0"
+  },
+  {
+   "check": "B4 旧状态（v1）不迁移：首次运行重算，不沿用旧记录",
+   "ok": true,
+   "detail": "ok=1 skipped=0"
+  },
+  {
+   "check": "C1 只差大小写的标签不撞名（Windows 规则）",
+   "ok": true,
+   "detail": "w__abcdef12-A vs w__abcdef12-a~9c5b45"
+  },
+  {
+   "check": "C2 截断后相同的长标签靠哈希拆开",
+   "ok": true,
+   "detail": "abel_prefix_s~c83807 vs abel_prefix_s~9138b6"
+  },
+  {
+   "check": "C3 换配方两代产物并排存在、互不覆盖",
+   "ok": true,
+   "detail": "curves=['sample__398ac132-4d6d603d.curves.csv', 'sample__398ac132-a190256e.curves.csv']"
+  },
+  {
+   "check": "C4 单文件写入也拿目录锁：第二个写者立即失败；锁释放后正常写入",
+   "ok": true,
+   "detail": "busy=True code=OUTPUT_BUSY 释放后 status=ok intact=True 残留=[]"
+  },
+  {
+   "check": "D1/D2 表头重名（含 X 与 X_sigma）被唯一化并出诊断",
+   "ok": true,
+   "detail": "head=['wavelength/nm', 'x', 'x_sigma', 'x_2', 'x_sigma_2', 'x_sigma_sigma', 'x_sigma_3'] codes=['CSV_HEADER_COLLISION']"
+  },
+  {
+   "check": "D3 行含表头之外的列 → 报错，不静默丢列",
+   "ok": true,
+   "detail": "raised=True msg=表格 的行含表头之外的列：c"
+  },
+  {
+   "check": "E1 原始输入字节未变",
+   "ok": true,
+   "detail": "398ac132fb5b"
+  }
+ ]
+}

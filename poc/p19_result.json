@@ -1,0 +1,51 @@
+{
+ "poc": "P19 identity",
+ "all_passed": true,
+ "checks": [
+  {
+   "check": "I1 对象 ID 不含绝对路径",
+   "ok": true,
+   "detail": "id=obj-f69a78110bcdccb6 命中路径片段=[]"
+  },
+  {
+   "check": "I2 同内容不同路径不静默合并，标歧义并出诊断",
+   "ok": true,
+   "detail": "ids=obj-f69a78110bcdccb6/obj-f69a78110bcdccb6-o2 status=ambiguous codes=['MEASUREMENT_ID_AMBIGUOUS', 'SEMANTICS_GUESSED', 'SIGMA_REBUILT']"
+  },
+  {
+   "check": "I3 显式测量 ID 跨路径合并为同一对象",
+   "ok": true,
+   "detail": "id=obj-f69a78110bcdccb6 sources=2 confidence=explicit"
+  },
+  {
+   "check": "I4 不同测量 ID → 测量身份与处理身份都不同",
+   "ok": true,
+   "detail": "mid=meas-08811a6/meas-e3b996b pid=proc-eabba4b/proc-0506c72"
+  },
+  {
+   "check": "I5 语义不同（单位/σ）不得算出同一摘要",
+   "ok": true,
+   "detail": "plain=f8690e11 unit=d986e4ad sigma=baa2b9c9"
+  },
+  {
+   "check": "I8 相同语义跨文件：语义摘要相同、原始身份不同、不合并",
+   "ok": true,
+   "detail": "semantic=0444f78d10 raw=1840c217/811f8ff1"
+  },
+  {
+   "check": "I9 同 raw hash 不同解析语义 → 语义摘要不同、两个对象都保留",
+   "ok": true,
+   "detail": "模板=native_spectrum raw=815a69d7 semantic=0821aa34/6465fa09 unit=cps/counts"
+  },
+  {
+   "check": "I6 派生对象记录父处理身份与自身处理身份",
+   "ok": true,
+   "detail": "pid=proc-a3cd1da parents=['proc-7ec4e0c', 'proc-303e59d']"
+  },
+  {
+   "check": "I7 升级保留旧版本并同步 by_hash / by_source",
+   "ok": true,
+   "detail": "old=obj-f69a78110bcdccb6 new=obj-f69a78110bcdccb6-v2 by_source=3"
+  }
+ ]
+}

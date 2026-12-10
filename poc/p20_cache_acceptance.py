@@ -27,6 +27,7 @@ PLATFORM = os.path.dirname(HERE)
 sys.path.insert(0, PLATFORM)
 
 from spectra_core import Pipeline                                    # noqa: E402
+from _evidence import sanitize                                       # noqa: E402
 from spectra_core import plot_styles                                 # noqa: E402
 from spectra_core.batch import run_batch                             # noqa: E402
 from spectra_core.fingerprint import identity_fields                 # noqa: E402
@@ -224,7 +225,7 @@ def main():
            'all_passed': all(c['ok'] for c in CHECKS), 'checks': CHECKS}
     with open(os.path.join(HERE, 'p20_result.json'), 'w', encoding='utf-8',
               newline='\n') as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+        json.dump(sanitize(out, [tmp]), f, ensure_ascii=False, indent=1)
     print('-' * 60)
     print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))
     shutil.rmtree(tmp, ignore_errors=True)
