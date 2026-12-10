@@ -8,6 +8,20 @@
 
 ---
 
+## [未发版] 普通 wheel 可在隔离环境安装 - 2026-12-10
+
+**数据目录随包分发。** `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` 现在都是包
+（各带 `__init__.py`），`pyproject.toml` 的 `package-data` 带上 `*.json / *.html / *.css / *.js / *.ico`。
+此前普通 wheel 里没有这些目录，装到干净环境后注册表是空的——editable 安装原地读源码，把这个问题盖住了。
+
+**新增 `poc/p21_wheel_acceptance.py`**：建 venv → 装 numpy/matplotlib + 本仓库 wheel → 在临时目录跑 CLI，
+逐条断言导入来源、注册表、插件、合成谱全链路、清单校验、参考谱线配方、界面静态资源；
+环境不具备（无网络/建不了 venv）时记 SKIP，不计通过。
+
+扩展方式不变：仍然"往目录里放文件"，加载实现仍按文件名扫描；白名单 zip 发布不受影响。
+
+---
+
 ## [0.22.0] - 2026-12-10
 
 已发布 Release（tag `v0.22.0`）。

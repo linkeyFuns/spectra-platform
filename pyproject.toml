@@ -59,9 +59,15 @@ Changelog = "https://github.com/linkeyFuns/spectra-platform/blob/main/CHANGELOG.
 spectra = "spectra_core.cli:main"
 
 [tool.setuptools.packages.find]
-# adapters 是插件式解析器的落点，必须一起装；plugins/ recipes/ 等是数据目录，
-# 不走包发现（editable 安装时原地读取，见 README「安装」一节的路径说明）。
-include = ["spectra_core*", "spectra_ui*", "adapters*"]
+# 数据目录（templates/ rules/ recipes/ reference/ plot_styles/ plugins/）也是包：
+# 只有进了包，普通 wheel 才会带上它们——否则装到隔离环境后注册表是空的。
+# 各目录都带 __init__.py，加载实现仍按文件名扫描，扩展方式不变。
+include = ["spectra_core*", "spectra_ui*", "adapters*", "templates*", "rules*",
+           "recipes*", "reference*", "plot_styles*", "plugins*"]
+
+[tool.setuptools.package-data]
+# 资源文件不是 .py：模板/规则/配方/参考表/样式是 JSON，界面层是 html/css/js/ico。
+"*" = ["*.json", "*.html", "*.css", "*.js", "*.ico"]
 
 [tool.ruff]
 line-length = 100

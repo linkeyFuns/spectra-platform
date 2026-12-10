@@ -126,7 +126,7 @@
   {
    "name": "运行中 state 不被阻塞（<0.8s）",
    "ok": true,
-   "detail": "0.01s，busy=True"
+   "detail": "0.02s，busy=True"
   },
   {
    "name": "运行中页面拿到进度",

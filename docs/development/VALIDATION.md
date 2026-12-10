@@ -64,6 +64,7 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 | p18 发布（本轮新增） | 15/15 通过 | 清单、失败不动上一代、发布窗口中途失败、目录锁（批处理与单文件入口各一条）、旧状态不迁移、命名唯一、表头唯一、列不齐时报错不丢列 |
 | p19 身份（本轮新增） | 9/9 通过 | 路径不入 ID、歧义不静默合并、显式 ID 合并、相同语义跨文件、同 raw hash 不同解析语义、升级同步索引 |
 | p20 指纹（本轮新增） | 12/12 通过 | 正例 7 条（换配方/参数/默认参数/实现/导入签名/暗谱/参考谱线）+ 反例 3 条（挪文件/换样式/无关模板）+ 输出指纹陈旧提示 |
+| p21 wheel 隔离安装（Phase 2 首项） | 7/7 通过 | 建 venv → 装 numpy/matplotlib + 本仓库 wheel → 在临时目录跑 CLI：导入来源、注册表、插件、合成谱全链路、清单校验、参考谱线配方、界面静态资源；环境不具备时记 SKIP |
 | s1 / s2b | 有快照时实跑通过（见 §5） | s1 9/9 匹配且哈希一致；s2b all_passed |
 | s2 / s4 | **SKIP** | 缺对照工作簿 `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` |
 | `poc2_import_probe` / `poc3_index_probe` | 未跑通 | 依赖 `poc/poc2_snapshot_before.json` 等外部快照文件，本机不存在 |
@@ -72,12 +73,12 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 
 - 真实实验数据相关判据全部 SKIP：p3 的 A4/B1/B2/C1/C2/D1、p4 全组、p15 的 E 组、
   s1/s2b/s4。**跳过不等于通过。**
-- 普通 wheel 打包与隔离环境安装：**已构建、未安装验证**。
-  命令：`PYTHONPATH=<临时 setuptools> python -m pip wheel . --no-deps --no-build-isolation -w out/phase0/wheel`
-  （项目 `env/` 无 `setuptools`，构建后端装在仓库外的临时目录，**未改动 `env/`**）。
-  结果：`spectra_platform-0.21.0-py3-none-any.whl` 顶层只有 `adapters / spectra_core / spectra_ui`；
-  `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` **均不在包内**。
-  隔离环境安装后的全链路验证本轮**未做**（Phase 2 门槛）。
+- 普通 wheel 打包与隔离环境安装：**已修复并实跑验证**（`poc/p21_wheel_acceptance.py`）。
+  审计时的证据（`spectra_platform-0.21.0-py3-none-any.whl` 只有 `adapters / spectra_core / spectra_ui`）
+  已成为历史；现在数据目录随包分发，隔离 venv 里装 wheel 后：
+  `spectra_core` 来自 venv、注册表加载到 9 模板 / 7 配方 / 4 探测器 / 4 解析器、
+  插件算子加载成功、合成谱产出表/图/报告/清单且清单校验通过、
+  参考谱线配方出指认表、界面静态资源随包。环境不具备时该脚本记 SKIP（不计通过）。
 
 ## 3. 运行注意事项（踩过的坑）
 

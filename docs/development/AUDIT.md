@@ -72,14 +72,12 @@ CLI (spectra_core/cli.py) ─┐
 
 ## 4. 工程边界（Phase 2 前置，本轮不修）
 
-- **打包**：`pyproject.toml` 的 `[tool.setuptools.packages.find] include = ["spectra_core*", "spectra_ui*", "adapters*"]`
-  只收包，不收 `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` 这些数据目录。
-  **本轮实跑确认**（`pip wheel . --no-deps --no-build-isolation`，产物在 `out/phase0/wheel/`）：
-  `spectra_platform-0.21.0-py3-none-any.whl` 顶层只有 `adapters / spectra_core / spectra_ui`，
-  六个数据目录**一个都不在包内**——隔离环境安装后注册表将加载不到模板、配方、参考谱线与出图样式。
-  仓库现有发布方式是白名单 zip（`dist/build_release.py`），zip 内含资源。
-  构建时项目环境 `env/` 没有 `setuptools`，本轮用临时目录安装的构建后端完成构建，
-  **未改动 `env/`**。
+- **打包（已修复，见下一轮提交）**：审计时 `pyproject.toml` 只收 `spectra_core* / spectra_ui* / adapters*`，
+  六个数据目录都不在普通 wheel 里，隔离环境安装后注册表是空的。
+  现在数据目录都带 `__init__.py` 成为包，并在 `[tool.setuptools.package-data]` 里带上
+  `*.json / *.html / *.css / *.js / *.ico`；`poc/p21_wheel_acceptance.py` 在**隔离 venv**
+  里装 wheel 实跑：注册表、插件、合成谱全链路、参考谱线配方、界面静态资源全部通过。
+  仓库既有的白名单 zip（`dist/build_release.py`）不受影响，仍可正常构建。
 - **SDK / ArSpecTwin 集成**：尚无稳定高层接口，也无 ArSpecTwin 侧适配层。
 - **多维数据与持久对象仓库**：未引入，等真实规模与迁移需求明确后再设计。
 

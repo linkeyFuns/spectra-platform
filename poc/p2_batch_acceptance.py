@@ -275,7 +275,10 @@ def main():
     # 关键：state 里记了解析指纹（psig），新模板一进来指纹就变，
     # 原 unsupported 会被自动重试，不需要人记住 `--no-resume`。
     tpl_dir = os.path.join(WORK, 'templates')
-    shutil.copytree(os.path.join(ROOT, 'templates'), tpl_dir)
+    # 模板目录现在是包（带 __init__.py 才能进 wheel），但那是打包标记、不是模板：
+    # 夹具目录里不需要它，拷过去只会多一个与判据无关的文件。
+    shutil.copytree(os.path.join(ROOT, 'templates'), tpl_dir,
+                    ignore=shutil.ignore_patterns('__init__.py'))
     # 注意：WORK 就是 poc/_p2，而这里的模板与输入样例都是入库的样品文件。
     # 写出时必须用 LF（newline='\n'），否则每次跑验收都把仓库里的夹具改成
     # CRLF，git status 永远脏一条——内容没变，符变了一样算脏。
