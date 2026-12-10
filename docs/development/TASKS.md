@@ -19,7 +19,7 @@
 | P1-04 | 输出唯一性与原子发布 | 高 | P1-00 | VERIFIED | `poc/p18_publish_acceptance.py`（11/11） |
 | P1-05 | 真实数据判据（A4/B1/B2/C1/C2/D1、p4、p15 E 组、s1/s2b/s4） | 高 | 用户提供快照 | **BLOCKED** | 本机无快照；跳过项一律不计通过 |
 | P1-06 | 版本号提升到 0.22.0 | 中 | 用户发布决定 | PENDING | 涉及 `VERSION`、`pyproject.toml` 与 `poc/p17` 里写死的版本字面量 |
-| P1-07 | 普通 wheel 打包与隔离环境安装 | 中 | Phase 2 门槛 | PENDING | `pyproject.toml` 只收包不收数据目录；本轮未构建 wheel（`env/` 无 setuptools，安装构建后端未获授权） |
+| P1-07 | 普通 wheel 打包与隔离环境安装 | 中 | Phase 2 门槛 | PENDING | 已实跑构建：wheel 顶层只有 `adapters / spectra_core / spectra_ui`，六个数据目录都不在包内（`out/phase0/wheel/`）；隔离环境安装验证未做 |
 | P1-08 | 输出指纹（绘图/报告配置变化时重画但不重算） | 中 | Phase 2 | PENDING | 当前行为：样式变化不触发重算，也不会重画旧图（见 p20 G2） |
 
 ## Phase 1 验收门槛对照

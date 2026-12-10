@@ -65,8 +65,12 @@ env/Scripts/python.exe poc/p20_cache_acceptance.py          # 本轮新增
 
 - 真实实验数据相关判据全部 SKIP：p3 的 A4/B1/B2/C1/C2/D1、p4 全组、p15 的 E 组、
   s1/s2b/s4。**跳过不等于通过。**
-- 普通 wheel 打包与隔离环境安装：本轮**未执行**（`env/` 未安装 `setuptools`，
-  安装构建后端会改动用户环境，未获授权）。静态证据见 `AUDIT.md` §4。
+- 普通 wheel 打包与隔离环境安装：**已构建、未安装验证**。
+  命令：`PYTHONPATH=<临时 setuptools> python -m pip wheel . --no-deps --no-build-isolation -w out/phase0/wheel`
+  （项目 `env/` 无 `setuptools`，构建后端装在仓库外的临时目录，**未改动 `env/`**）。
+  结果：`spectra_platform-0.21.0-py3-none-any.whl` 顶层只有 `adapters / spectra_core / spectra_ui`；
+  `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` **均不在包内**。
+  隔离环境安装后的全链路验证本轮**未做**（Phase 2 门槛）。
 
 ## 3. 运行注意事项（踩过的坑）
 

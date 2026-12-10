@@ -73,10 +73,13 @@ CLI (spectra_core/cli.py) ─┐
 ## 4. 工程边界（Phase 2 前置，本轮不修）
 
 - **打包**：`pyproject.toml` 的 `[tool.setuptools.packages.find] include = ["spectra_core*", "spectra_ui*", "adapters*"]`
-  只收包，不收 `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` 这些数据目录；
-  普通 wheel 装到隔离环境后这些资源不在包内。仓库现有发布方式是白名单 zip
-  （`dist/build_release.py`），zip 内含资源。
-  **本轮未构建 wheel**：项目环境 `env/` 未安装 `setuptools`，安装构建后端会改动用户环境，未获授权。
+  只收包，不收 `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` 这些数据目录。
+  **本轮实跑确认**（`pip wheel . --no-deps --no-build-isolation`，产物在 `out/phase0/wheel/`）：
+  `spectra_platform-0.21.0-py3-none-any.whl` 顶层只有 `adapters / spectra_core / spectra_ui`，
+  六个数据目录**一个都不在包内**——隔离环境安装后注册表将加载不到模板、配方、参考谱线与出图样式。
+  仓库现有发布方式是白名单 zip（`dist/build_release.py`），zip 内含资源。
+  构建时项目环境 `env/` 没有 `setuptools`，本轮用临时目录安装的构建后端完成构建，
+  **未改动 `env/`**。
 - **SDK / ArSpecTwin 集成**：尚无稳定高层接口，也无 ArSpecTwin 侧适配层。
 - **多维数据与持久对象仓库**：未引入，等真实规模与迁移需求明确后再设计。
 
