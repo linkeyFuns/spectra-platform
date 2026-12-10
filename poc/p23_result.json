@@ -1,0 +1,81 @@
+{
+ "poc": "P23 data contract",
+ "all_passed": true,
+ "checks": [
+  {
+   "check": "S1 合规对象校验通过",
+   "ok": true,
+   "detail": "errors=0 warnings=1"
+  },
+  {
+   "check": "S2 未知核心 schema 直接拒绝",
+   "ok": true,
+   "detail": "['SCHEMA_UNKNOWN']"
+  },
+  {
+   "check": "S3 σ 长度与值不符 → 报错",
+   "ok": true,
+   "detail": "['SIGMA_LENGTH_MISMATCH']"
+  },
+  {
+   "check": "S4 未知扩展版本报错；普通扩展放行",
+   "ok": true,
+   "detail": "['EXTENSION_VERSION']"
+  },
+  {
+   "check": "S5 as_dict → from_dict 往返后语义哈希不变",
+   "ok": true,
+   "detail": "semantic=29ad193d4f92"
+  },
+  {
+   "check": "L1 导入后是 L1（证据=parsed）",
+   "ok": true,
+   "detail": "{'level': 'L1', 'evidence': ['parsed']}"
+  },
+  {
+   "check": "L2 扣暗谱后升到 L2",
+   "ok": true,
+   "detail": "{'level': 'L2', 'evidence': ['parsed', 'dark_subtraction']}"
+  },
+  {
+   "check": "L3 扣基线后升到 L3",
+   "ok": true,
+   "detail": "{'level': 'L3', 'evidence': ['parsed', 'dark_subtraction', 'baseline']}"
+  },
+  {
+   "check": "L4 找峰后升到 L4",
+   "ok": true,
+   "detail": "{'level': 'L4', 'evidence': ['parsed', 'dark_subtraction', 'baseline', 'peaks']}"
+  },
+  {
+   "check": "L5 声明更高级别不算数（仍按证据推导）",
+   "ok": true,
+   "detail": "declared=L4 derived=L1"
+  },
+  {
+   "check": "M1 缺必填元数据被点名，且不编造",
+   "ok": true,
+   "detail": "['dwell_s']"
+  },
+  {
+   "check": "M2 积分时间已知时必填齐全",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "check": "P1 导出→读回：对象与语义哈希一致，清单带级别",
+   "ok": true,
+   "detail": "levels={'obj-4df5f1d3a25b6e77': 'L1', 'der-fa2b2b2967da3423': 'L4'}"
+  },
+  {
+   "check": "P2 篡改包内对象 → 拒收",
+   "ok": true,
+   "detail": "code=OBJECT_TAMPERED"
+  },
+  {
+   "check": "P3 未知包 schema → 拒收",
+   "ok": true,
+   "detail": "code=PACKAGE_SCHEMA_UNKNOWN"
+  }
+ ]
+}

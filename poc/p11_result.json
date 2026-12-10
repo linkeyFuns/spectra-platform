@@ -1,18 +1,7 @@
 {
  "total": 37,
- "passed": 35,
- "failed": [
-  {
-   "name": "并发提交被拒 409",
-   "ok": false,
-   "detail": "HTTP 200"
-  },
-  {
-   "name": "中止前已完成的文件保留产物",
-   "ok": false,
-   "detail": "10 行"
-  }
- ],
+ "passed": 37,
+ "failed": [],
  "checks": [
   {
    "name": "静态文件齐全",
@@ -146,8 +135,8 @@
   },
   {
    "name": "并发提交被拒 409",
-   "ok": false,
-   "detail": "HTTP 200"
+   "ok": true,
+   "detail": "HTTP 409"
   },
   {
    "name": "取消请求被接受",
@@ -166,7 +155,7 @@
   },
   {
    "name": "中止前已完成的文件保留产物",
-   "ok": false,
+   "ok": true,
    "detail": "10 行"
   },
   {

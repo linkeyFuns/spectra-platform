@@ -86,6 +86,15 @@ def write_report(path, res, recipe, files, notes, stem, title=None,
     recipe_id = (res.provenance.recipe or {}).get('identity')
     if recipe_id:
         lines.append(u'- 配方身份：`%s`（同一身份必然逐值一致）' % recipe_id)
+    from . import levels as _levels
+    from . import metadata as _metadata
+    lv = _levels.processing_level(res)
+    lines.append(u'- 处理级别：%s（证据：%s）'
+                 % (lv['level'], u'、'.join(lv['evidence'])))
+    meta = _metadata.metadata_report(res)
+    lines.append(u'- 元数据：%s' % (
+        u'必填齐全' if meta['complete']
+        else u'缺必填 %s' % u'、'.join(meta['missing_required'])))
     if res.quality.forbidden:
         lines.append(u'- **被禁用能力**：')
         for f in res.quality.forbidden:

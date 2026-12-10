@@ -493,6 +493,15 @@ def _note_wide(draft, objs):
                      u'若其中含有效强度列，检查该列是否夹了文本、公式或合并单元格')
 
 
+def _stamp_contract(obj):
+    """盖上处理级别与元数据戳（契约字段；不参与语义哈希与处理身份）。"""
+    from . import levels as _levels
+    from . import metadata as _metadata
+    _levels.stamp_level(obj)
+    _metadata.stamp_metadata(obj)
+    return obj
+
+
 class Pipeline:
     def __init__(self, registry=None, store=None):
         self.registry = registry or Registry()
@@ -536,6 +545,7 @@ class Pipeline:
                                    explicit_measurement_id=measurement_id,
                                    explicit_dataset_id=dataset_id)
             set_identity(shell, import_signature=self.registry.parser_signature())
+            _stamp_contract(shell)
             self.store.register(shell)
             return [shell]
 
@@ -548,6 +558,7 @@ class Pipeline:
                                    explicit_measurement_id=measurement_id,
                                    explicit_dataset_id=dataset_id)
             set_identity(shell, import_signature=self.registry.parser_signature())
+            _stamp_contract(shell)
             self.store.register(shell)
             return [shell]
 
@@ -567,6 +578,7 @@ class Pipeline:
                                    explicit_dataset_id=dataset_id)
             set_identity(obj, import_signature=self.registry.import_signature(
                 chosen, obj.extensions.get('applied_rules') or []))
+            _stamp_contract(obj)
             if multi:
                 obj.diag('WIDE_TABLE', 'info', 'layout',
                          'label=%s of %d' % (label, len(drafts)),

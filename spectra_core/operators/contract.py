@@ -132,6 +132,12 @@ class Operator:
                                       'semantic_sha256')})[:16]
         out.content_sha256 = digest({'legacy_content': out.content_sha256,
                                      'processing_id': pid})
+        # 处理级别与元数据戳放在最后盖：它们描述"这份对象被处理到哪一步"，
+        # 不参与语义哈希与处理身份，所以不能影响上面已经算好的身份。
+        from .. import levels as _levels
+        from .. import metadata as _metadata
+        _levels.stamp_level(out)
+        _metadata.stamp_metadata(out)
         return out
 
 
