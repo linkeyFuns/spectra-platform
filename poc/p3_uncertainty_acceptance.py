@@ -432,6 +432,41 @@ def main():
             pu[0].get('area_u') if pu else None,
             pu[0].get('mom_sigma_status') if pu else None))
 
+    # ---------- Z8 全零 σ 列：不可用，不得被当成"零误差" ----------
+    pz8 = os.path.join(tmp, 'zero_sigma.csv')
+    lines8 = ['wavelength_nm,cps,cps_sigma']
+    for i in range(200):
+        x = 400.0 + i * 0.5
+        v = 500.0 + 4000.0 * math.exp(-0.5 * ((x - 450.0) / 0.6) ** 2)
+        lines8.append('%.4f,%.6f,0.0' % (x, v))
+    with open(pz8, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines8) + '\n')
+    oz8, _ = pipe.import_file(pz8)
+    mz8 = oz8.measures[0]
+    codes8 = {d.get('code') for d in oz8.diagnostics}
+    pk8 = FindPeaks().apply(oz8, k_sigma=3.0).extensions.get('peaks') or []
+    # 凭邻域经验噪声出峰是允许的，但绝不能拿 σ=0 冒充"无噪声"
+    bad8 = [q for q in pk8
+            if not (q.get('sigma_source') == 'local'
+                    and q.get('sigma_origin') == SEM_EMPIRICAL
+                    and (q.get('sigma') or 0) > 0)]
+    row8 = reg['peaks.integrate'].apply(
+        copy.deepcopy(oz8), lo=445.0,
+        hi=455.0).extensions['integration']['rows'][0]
+    base8 = reg['clean.baseline_median'].apply(copy.deepcopy(oz8))
+    from spectra_core import plotting as _plot                        # noqa: E402
+    add('Z8 全零 σ 列按未知处理（不放行峰、不给精确汇总）',
+        mz8.sigma is not None and all(s == 0 for s in mz8.sigma)
+        and 'SIGMA_NONPOSITIVE' in codes8 and not bad8
+        and row8[u'σ'] is None
+        and all(s is None for s in (base8.measures[0].sigma or []))
+        and not _plot._known(1.0, 0.0) and not _plot._known(1.0, -0.5)
+        and not _plot._known(None, 0.1) and not _plot._known(1.0, None)
+        and _plot._known(1.0, 0.1),
+        '诊断=%s 越权峰=%d 积分σ=%s 基线σ=%s' % (
+            'SIGMA_NONPOSITIVE' in codes8, len(bad8), row8[u'σ'],
+            (base8.measures[0].sigma or [None])[0]))
+
     # ---------- 汇总 ----------
     # 跳过项不进 all_passed：跳过不是通过，也不算失败。
     n_skip = sum(1 for c in CHECKS if c.get('skip'))

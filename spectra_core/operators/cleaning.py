@@ -229,8 +229,10 @@ class BaselineMedian(Operator):
                     # 本底的不确定度按泊松近似：sqrt(b / n_win)
                     sb = math.sqrt(max(b, 0.0) / max(width[i], 1))
                     s_i = me.sigma[i] if i < len(me.sigma) else None
-                    # 样品侧 σ 未知（零计数）时合成 σ 也未知，不能只留本底那一项
-                    sig.append(math.hypot(s_i, sb) if s_i is not None else None)
+                    # 样品侧 σ 未知（缺失/零计数/σ≤0）时合成 σ 也未知，
+                    # 不能只留本底那一项——那会把误差写小、显著性抬高。
+                    sig.append(math.hypot(s_i, sb)
+                               if s_i is not None and s_i > 0 else None)
             m = Measure(name=me.name, quantity=me.quantity, unit=me.unit,
                         values=net, sigma=sig or None,
                         sigma_origin=me.sigma_origin if sig else 'none',

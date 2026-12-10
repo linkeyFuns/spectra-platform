@@ -23,6 +23,14 @@ def _breaks(x):
     return [i for i, d in enumerate(diffs) if d > step * 3]
 
 
+def _known(v, s):
+    """这一点的误差带能不能画：值与 σ 都在，且 σ 为正。
+
+    σ≤0 与 σ 缺失同样不可用——画成 0 宽等于宣称"这里没有误差"。
+    """
+    return v is not None and s is not None and s > 0
+
+
 def _split(values, cuts, pad=None):
     """在断点处插入 pad（折线用 None，误差带用 NaN），不改动原数组。"""
     out, start = [], 0
@@ -73,13 +81,13 @@ def render(obj, out_path, title='', xlabel=None, ylabel=None,
         xs = _split(x, cuts, float('nan'))
         for m in picks:
             if m.sigma and sigma_band:
-                # σ 未知的点（零计数/缺失）不画误差带：画成 0 宽等于宣称"这里
+                # σ 未知的点（零计数/缺失/σ≤0）不画误差带：画成 0 宽等于宣称"这里
                 # 没有误差"，画成别的宽度就是编造。留空即可。
                 pairs = list(zip(m.values, m.sigma))
                 nan = float('nan')
-                lo = _split([(v - s) if (v is not None and s is not None) else nan
+                lo = _split([(v - s) if _known(v, s) else nan
                              for v, s in pairs], cuts, nan)
-                hi = _split([(v + s) if (v is not None and s is not None) else nan
+                hi = _split([(v + s) if _known(v, s) else nan
                              for v, s in pairs], cuts, nan)
                 ax.fill_between(xs, lo, hi, color='0.6',
                                 alpha=st['band_alpha'], linewidth=0)
@@ -118,7 +126,8 @@ def render(obj, out_path, title='', xlabel=None, ylabel=None,
                             ha='center', va='bottom' if above else 'top')
         if len(picks) > 1:
             ax.legend(fontsize=fsize['legend'], loc='upper right')
-        if not any(m.sigma for m in picks):
+        if not any(_known(v, s) for m in picks
+                   for v, s in zip(m.values, m.sigma or [])):
             # 放在画布底边，不放坐标区里：这句话是口径说明而不是数据。
             # 压在图内会挡住谱线，而"最强线在第几个像素"事先不可知。
             fig.text(0.5, 0.006, u'无不确定度数据（不画误差带）',

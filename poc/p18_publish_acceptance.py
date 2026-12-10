@@ -114,6 +114,34 @@ def main():
         '篡改后 intact=%s 还原后 intact=%s' % (
             tampered, publish.manifest_intact(man, r1['processing_id'])))
 
+    # ---------- A4 发布窗口中途失败：清单不动，这一代被判不一致 ----------
+    import spectra_core.publish as pub
+    man_before = open(man, 'rb').read()
+    real_replace = pub.os.replace
+    calls = {'n': 0}
+
+    def flaky(src, dst):
+        calls['n'] += 1
+        if calls['n'] >= 2:
+            raise OSError('注入的发布中途失败')
+        return real_replace(src, dst)
+
+    # 用**另一份数据**重跑同一前缀：这样被替换掉的那个文件内容必然与上一代不同，
+    # 才能看出"清单没动 + 产物被换"会被判成不一致，而不是被字节相同掩盖过去。
+    src2 = write_series(os.path.join(tmp, 'sample2.csv'), seed=99, lam=900.0)
+    with _mock.patch.object(pub.os, 'replace', flaky):
+        rows4 = process_file(src2, reg.recipe('standard_single'), reg, out1,
+                             stem=stem, plot=False)
+    man_after = open(man, 'rb').read()
+    add('A4 发布中途失败 → 清单不动、这一代判不一致、不留临时产物',
+        rows4[0]['status'] == 'failed' and man_before == man_after
+        and not publish.manifest_intact(man, r1['processing_id'])
+        and not leftovers(out1),
+        'status=%s 清单未变=%s intact=%s 残留=%s' % (
+            rows4[0]['status'], man_before == man_after,
+            publish.manifest_intact(man, r1['processing_id']),
+            leftovers(out1)))
+
     # ---------- B1 双写者 ----------
     out2 = os.path.join(tmp, 'out2')
     os.makedirs(out2, exist_ok=True)
@@ -183,6 +211,34 @@ def main():
     curves = sorted(f for f in os.listdir(out3) if f.endswith('.curves.csv'))
     add('C3 换配方两代产物并排存在、互不覆盖',
         len(curves) == 2, 'curves=%s' % curves)
+
+    # ---------- C4 并发两个对象写同一目录：各自完整、互不干扰 ----------
+    import threading
+    out4 = os.path.join(tmp, 'out4')
+    os.makedirs(out4, exist_ok=True)
+    res4 = {}
+
+    def worker(name):
+        res4[name] = process_file(src, reg.recipe('standard_single'), reg,
+                                  out4, stem=os.path.join(out4, name),
+                                  plot=False)
+
+    threads = [threading.Thread(target=worker, args=(n,)) for n in ('a', 'b')]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    ok4 = (len(res4) == 2
+           and all(v[0]['status'] == 'ok' for v in res4.values())
+           and all(publish.manifest_intact(v[0]['manifest'],
+                                           v[0]['processing_id'])
+                   for v in res4.values())
+           and not leftovers(out4))
+    add('C4 并发写同一目录：两份清单各自完整、无临时残留', ok4,
+        'status=%s intact=%s 残留=%s' % (
+            [v[0]['status'] for v in res4.values()],
+            [publish.manifest_intact(v[0]['manifest'], v[0]['processing_id'])
+             for v in res4.values()], leftovers(out4)))
 
     # ---------- D1/D2 表头唯一化 ----------
     obj = new_object('mem.csv', 'deadbeef', 0)

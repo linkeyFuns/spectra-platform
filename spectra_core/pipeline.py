@@ -407,6 +407,16 @@ def validate(ctx, obj):
         if origin == SEM_NATIVE:
             obj.diag('SIGMA_NATIVE', 'info', 'sigma', m.name,
                      u'原生不确定度列')
+        # σ≤0 不是"误差为零"，是这一列不可用：下游一律按未知处理（不画误差带、
+        # 不放行峰、不给精确汇总）。原始值不改写，只在导入阶段点名。
+        bad_sigma = [i for i, s in enumerate(m.sigma or [])
+                     if s is not None and s <= 0]
+        if bad_sigma:
+            obj.diag('SIGMA_NONPOSITIVE', 'maintenance', 'sigma',
+                     '%s n=%d' % (m.name, len(bad_sigma)),
+                     u'“%s”有 %d 个点的 σ ≤ 0：这些点按**未知**处理'
+                     u'（零宽误差带等于宣称没有误差）' % (m.name, len(bad_sigma)),
+                     u'核对来源文件的 σ 列；补计数列或积分时间由平台重建')
         # 口径审计在**导入阶段**就做：不确定度能不能用，不取决于后面跑哪个算子
         ax_q = (obj.axes[mi].quantity if mi < len(obj.axes)
                 else (obj.axes[0].quantity if obj.axes else None))

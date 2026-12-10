@@ -43,6 +43,8 @@
 - 来源四档保留：`native / poisson / empirical / none`（历史值 `rebuilt` 仍被接受）。
   **不把经验噪声改称光子统计不确定度。**
 - 逐点未知用 `None`：**未知不等于零，缺测不等于零，无不确定度信息不等于零不确定度。**
+- **σ ≤ 0 一律按未知处理**（原始值不改写，导入阶段出 `SIGMA_NONPOSITIVE` 诊断）：
+  零宽误差带等于宣称"这里没有误差"，下游不得据此放行峰或给出精确汇总。
 - 新增版本化扩展 `sigma_detail`（`spectra-uncertainty/2`）：逐点 `status`
   （`known/zero/negative/non_integer/missing/unknown`）、`censored` 计数、`method`、
   `level`、`dwell_s`、可用时的 `intervals`。
