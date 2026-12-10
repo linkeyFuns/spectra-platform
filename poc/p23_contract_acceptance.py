@@ -292,6 +292,42 @@ def main():
         and 'OBJECT_TAMPERED' in (r4.stdout or ''),
         'import_rc=%d tampered_rc=%d' % (r3.returncode, r4.returncode))
 
+    # ---------- X1/X2 索引投影带上契约列 ----------
+    from spectra_core import index as index_mod                     # noqa: E402
+    from spectra_core.query import Criteria, build_sql             # noqa: E402
+    db_path = os.path.join(tmp, 'ix.db')
+    ix = index_mod.Index(db_path)
+    ix.build([src], incremental=False, registry=reg)
+    row = ix.db.execute(
+        'SELECT measurement_id, measurement_confidence, dataset_id,'
+        ' semantic_sha256, level FROM objects LIMIT 1').fetchone()
+    vals = dict(row) if row is not None else {}
+    sql, params = build_sql(Criteria(level=[vals.get('level')]))
+    hit_level = len(ix.db.execute(sql, params).fetchall())
+    sql2, params2 = build_sql(Criteria(measurement_id=vals.get('measurement_id')))
+    hit_mid = len(ix.db.execute(sql2, params2).fetchall())
+    add('X1 索引投影带身份与级别，且可按级别/测量身份检索',
+        bool(vals.get('measurement_id')) and vals.get('level') == 'L1'
+        and hit_level == 1 and hit_mid == 1,
+        'level=%s mid=%s 命中=%d/%d' % (vals.get('level'),
+                                        str(vals.get('measurement_id'))[:12],
+                                        hit_level, hit_mid))
+
+    # 旧库（没有契约列）就地加列，旧行留 NULL——"没登记"与"值是空"要分得开
+    for col in ('measurement_id', 'measurement_confidence', 'dataset_id',
+                'processing_id', 'semantic_sha256', 'level'):
+        ix.db.execute('ALTER TABLE objects DROP COLUMN %s' % col)
+    ix.db.commit()
+    ix.db.close()
+    ix2 = index_mod.Index(db_path)
+    cols = {r['name'] for r in ix2.db.execute('PRAGMA table_info(objects)')}
+    old = ix2.db.execute('SELECT measurement_id, level FROM objects').fetchone()
+    add('X2 旧库就地补契约列，旧行留 NULL',
+        {'measurement_id', 'level', 'semantic_sha256'} <= cols
+        and (old['measurement_id'] if old else 'x') is None,
+        'cols=%d 旧行 measurement_id=%s'
+        % (len(cols), old['measurement_id'] if old else None))
+
     out = {'poc': 'P23 data contract',
            'all_passed': all(c['ok'] for c in CHECKS), 'checks': CHECKS}
     with open(os.path.join(HERE, 'p23_result.json'), 'w', encoding='utf-8',

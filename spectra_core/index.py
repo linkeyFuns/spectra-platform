@@ -23,6 +23,7 @@ import sqlite3
 import time
 
 from . import annotate
+from .fingerprint import identity_fields
 from .grid import step_of
 from .model import sha256_file
 from .pipeline import Pipeline
@@ -243,6 +244,12 @@ _DDL = [
         n_measures INTEGER DEFAULT 0,
         text TEXT,
         parse_sig TEXT,
+        measurement_id TEXT,
+        measurement_confidence TEXT,
+        dataset_id TEXT,
+        processing_id TEXT,
+        semantic_sha256 TEXT,
+        level TEXT,
         indexed_at TEXT NOT NULL)''',
     '''CREATE TABLE IF NOT EXISTS axes (
         object_id TEXT NOT NULL,
@@ -395,6 +402,13 @@ class Index:
         cols = {r['name'] for r in self.db.execute('PRAGMA table_info(conflicts)')}
         if 'kind' not in cols:
             self.db.execute("ALTER TABLE conflicts ADD COLUMN kind TEXT DEFAULT ''")
+        # 对象表补契约列（Phase 2）：身份与处理级别进索引投影，才能按测量身份/
+        # 级别检索。旧行留 NULL——"没登记"与"值是空"必须分得开。
+        ocols = {r['name'] for r in self.db.execute('PRAGMA table_info(objects)')}
+        for col in ('measurement_id', 'measurement_confidence', 'dataset_id',
+                    'processing_id', 'semantic_sha256', 'level'):
+            if col not in ocols:
+                self.db.execute('ALTER TABLE objects ADD COLUMN %s TEXT' % col)
         # 峰表加指标列：0.14.0 加不确定度，0.16.0 加拟合宽度/面积。
         # 旧库就地加列，旧行留 NULL——"这一行的值不知道"必须与"值是 0"分开，
         # 趋势命令遇到全表 NULL 会明确要求重跑 index peaks，而不是画无误差棒的点。
@@ -709,8 +723,15 @@ class Index:
         text = ' '.join(obj.extensions.get('raw_header', {})
                         .get('fields', {}).get('lines') or [])[:_MAX_TEXT]
 
+        ident = identity_fields(obj)
+        from . import levels as _levels
+        level = _levels.processing_level(obj)['level']
         self.db.execute(
-            'INSERT OR REPLACE INTO objects(id,sha256,path,size_bytes,fidelity,state,axis_quantity,axis_unit,axis_min,axis_max,axis_n,axis_step,axis_gaps,sigma_origin,n_measures,text,parse_sig,indexed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            'INSERT OR REPLACE INTO objects(id,sha256,path,size_bytes,fidelity,state,'
+            'axis_quantity,axis_unit,axis_min,axis_max,axis_n,axis_step,axis_gaps,'
+            'sigma_origin,n_measures,text,parse_sig,measurement_id,'
+            'measurement_confidence,dataset_id,processing_id,semantic_sha256,level,'
+            'indexed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             (obj.id, sha, abs_path, obj.raw_bytes,
              obj.quality.fidelity, obj.quality.state,
              ax0.quantity if ax0 else None, ax0.unit if ax0 else None,
@@ -719,7 +740,10 @@ class Index:
              len(ax0.values) if ax0 else None,
              steps[0] if steps else None, gaps,
              normalise(obj.quality.sigma_origin), len(obj.measures),
-             text, self.meta('parse_sig'), now))
+             text, self.meta('parse_sig'),
+             ident.get('measurement_id'), ident.get('measurement_confidence'),
+             ident.get('dataset_id'), ident.get('processing_id'),
+             ident.get('semantic_sha256'), level, now))
 
         axis_rows = []
         for i, a in enumerate(obj.axes):

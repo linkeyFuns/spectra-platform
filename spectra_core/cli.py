@@ -493,6 +493,8 @@ def _find(args):
         peak=args.peak, peak_tol=args.peak_tol, text=args.text,
         path_prefix=args.path_prefix,
         size_min=args.size_min, size_max=args.size_max,
+        measurement_id=args.measurement_id, dataset_id=args.dataset_id,
+        level=_split(args.level),
         scope='all' if args.all else ('derived' if args.derived else
                                       ('unparsed' if args.unparsed else
                                        ('primary' if args.primary else 'default'))),
@@ -742,6 +744,9 @@ def main(argv=None):
     fd.add_argument('--peak-tol', type=float, default=0.3)
     fd.add_argument('--text', default=None, help=u'文件头注释包含的文本')
     fd.add_argument('--path-prefix', default=None)
+    fd.add_argument('--measurement-id', default=None, help=u'测量身份（Phase 2 契约列）')
+    fd.add_argument('--dataset-id', default=None, help=u'数据集身份')
+    fd.add_argument('--level', default=None, help=u'处理级别，如 L1,L4')
     fd.add_argument('--size-min', type=int, default=None)
     fd.add_argument('--size-max', type=int, default=None)
     fd.add_argument('--all', action='store_true', help=u'含派生件与未解析文件')

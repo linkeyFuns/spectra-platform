@@ -8,6 +8,18 @@
 
 ---
 
+## [未发版] 索引投影带上契约列 - 2026-12-10
+
+契约字段要能**检索**才有用：`objects` 表新增 `measurement_id` /
+`measurement_confidence` / `dataset_id` / `processing_id` / `semantic_sha256` /
+`level`；旧库由 `_migrate()` 就地加列，**旧行留 NULL**（"没登记"与"值是空"必须分得开）。
+`spectra find` 新增 `--measurement-id` / `--dataset-id` / `--level`。
+
+回归：p23 新增 X1（索引带身份与级别且可检索）/X2（旧库升级、旧行留 NULL），现 21 项全通过；
+p4（真实数据）19/19；selftest 与其余验收退出码均为 0。
+
+---
+
 ## [未发版] 命名规则的平台侧接缝：逐文件测量身份 - 2026-12-10
 
 **批处理不再允许"一个 ID 给多个文件"。** 此前 `run_batch(measurement_id=...)` 会把同一个

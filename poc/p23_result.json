@@ -96,6 +96,16 @@
    "check": "P5 CLI 读回正常；被篡改的包读回被拒（退出码 2）",
    "ok": true,
    "detail": "import_rc=0 tampered_rc=2"
+  },
+  {
+   "check": "X1 索引投影带身份与级别，且可按级别/测量身份检索",
+   "ok": true,
+   "detail": "level=L1 mid=meas-a053d90 命中=1/1"
+  },
+  {
+   "check": "X2 旧库就地补契约列，旧行留 NULL",
+   "ok": true,
+   "detail": "cols=24 旧行 measurement_id=None"
   }
  ]
 }

@@ -49,6 +49,9 @@ class Criteria:
     path_prefix: str = None
     size_min: int = None
     size_max: int = None
+    measurement_id: str = None      # 测量身份（Phase 2 契约列）
+    dataset_id: str = None
+    level: list = field(default_factory=list)   # 处理级别 L0..L4
     scope: str = 'default'          # default / all / primary / derived
     order: str = 'path'
     limit: int = None
@@ -116,6 +119,15 @@ def build_sql(c):
     if c.sigma:
         where.append('o.sigma_origin IN (%s)' % ','.join('?' * len(c.sigma)))
         params += list(c.sigma)
+    if c.measurement_id:
+        where.append('o.measurement_id = ?')
+        params.append(c.measurement_id)
+    if c.dataset_id:
+        where.append('o.dataset_id = ?')
+        params.append(c.dataset_id)
+    if c.level:
+        where.append('o.level IN (%s)' % ','.join('?' * len(c.level)))
+        params += list(c.level)
     for k in ('n_min', 'n_max'):
         v = getattr(c, k)
         if v is not None:
