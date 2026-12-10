@@ -11,6 +11,7 @@ import math
 import os
 import re
 
+from .fingerprint import assign_object_identity, identity_fields, semantic_sha256, set_identity
 from .grid import gaps
 from .model import (
     SCHEMA_VERSION,
@@ -31,6 +32,7 @@ from .uncertainty import (
     dwell_from,
     normalise,
     poisson_sigma,
+    sigma_extension,
 )
 
 STATUS_RE = re.compile(r'_(?:aborted|terminated|incomplete|fail\d*)(?:-\d+)?_')
@@ -206,7 +208,8 @@ def bind(ctx, chosen, draft, obj, rules=None):
             dwell = spec.get('dwell_s') or template.get('dwell_s')
             if dwell:
                 try:
-                    sigma = [math.sqrt(v / float(dwell)) if v and v > 0 else 0.0
+                    # v≤0 时 σ 未知（None），不是 0：零计数不等于零误差。
+                    sigma = [math.sqrt(v / float(dwell)) if v and v > 0 else None
                              for v in vals]
                     origin = SEM_POISSON
                     if 'dwell_s' not in acq:
@@ -227,6 +230,13 @@ def bind(ctx, chosen, draft, obj, rules=None):
             unit=spec.get('unit', ''), values=vals,
             sigma=sigma, sigma_origin=origin))
         obj.quality.sigma_origin = origin
+        if origin == SEM_POISSON:
+            # 逐点状态与低计数区间随对象走：σ 列里的 None 到底为什么是 None，
+            # 报告里必须能查出来，而不是只看到一个空格子。
+            obj.extensions.setdefault('sigma_detail', {})[spec.get('label', col)] = \
+                sigma_extension(vals,
+                                cols.get(counts_col) if counts_col else None,
+                                acq.get('dwell_s'))
 
     obj.capabilities = list(draft.get('capabilities')
                             or template.get('capabilities', []))
@@ -327,6 +337,7 @@ def apply_limitations(ctx, draft, obj, rules):
     """
     text = ' '.join(ctx['comments'])
     segment_count = int(draft.get('segment_count') or 0)
+    applied = []
     for rule in rules or []:
         match = rule.get('match') or {}
         conds = match.get('any_of') or [match]
@@ -338,6 +349,7 @@ def apply_limitations(ctx, draft, obj, rules):
         if not evidence:
             continue
         cap = rule['capability']
+        applied.append(rule['id'])
         obj.quality.forbidden.append({
             'capability': cap,
             'reason': rule.get('reason', ''),
@@ -356,7 +368,8 @@ def apply_limitations(ctx, draft, obj, rules):
             'count': segment_count,
             'declared': list(draft.get('segments_declared') or []),
         }
-    return obj
+    obj.extensions['applied_rules'] = list(applied)
+    return applied
 
 
 def validate(ctx, obj):
@@ -451,59 +464,75 @@ class Pipeline:
         self.registry = registry or Registry()
         self.store = store or ObjectStore()
 
-    def import_paths(self, path):
-        """导入一个文件，返回它产出的**全部**对象（1..N）。
+    def import_paths(self, path, source_id=None, measurement_id=None,
+                     dataset_id=None):
+        """导入一个文件，返回它产出的全部对象（1..N）。
 
-        为什么可能多于一个：宽表——一列自变量 + 若干列强度并排。每条强度列
-        都是一条独立的谱。旧口径"一文件一对象"会把第 2 条之后的列整列丢掉，
-        而且不会报错。返回顺序 = 文件里的列顺序，稳定可复现。
+        宽表的一列强度是一条独立谱。``source_id`` / ``measurement_id`` /
+        ``dataset_id`` 是可选的稳定身份；缺省时只生成推断身份，绝不把文件路径
+        纳入对象 ID。
         """
         path = os.path.abspath(path)
         sha = sha256_file(path)
         size = os.path.getsize(path)
 
-        # 文件级去重：同一份字节已经导过，直接把上次那批对象还回去
-        known = self.store.objects_of_source(sha)
+        # 同一路径重复导入直接复用；换路径时必须重新解析并按测量身份登记，
+        # 否则同版本解析器或显式测量 ID 的差异会被 raw hash 提前吞掉。
+        known = [obj for obj in self.store.objects_of_source(sha)
+                 if path in obj.provenance.source_paths]
         if known:
             for obj in known:
                 obj.diag('DUPLICATE_SOURCE', 'info', 'path', path,
-                         u'内容哈希相同，复用已有逻辑对象')
+                         u'内容哈希相同且来源路径相同，复用已有逻辑对象')
             return known
 
         ctx = read_context(path)
-        ctx['file_sha'] = sha        # 多对象时内容哈希被派生，来源指纹仍是文件字节
+        ctx['file_sha'] = sha
         shell = empty_for(path, sha, size)
 
-        candidates = probe(ctx, self.registry)          # 2 探测
-        chosen = negotiate(ctx, candidates, shell)      # 3 协商
+        candidates = probe(ctx, self.registry)
+        chosen = negotiate(ctx, candidates, shell)
         if chosen is None:
             shell.diag('NO_PROBE_MATCH', 'info', 'probe',
                        ';'.join(c.get('probe_id', '?') for c in candidates) or 'none',
                        u'暂无解析器：按 F4 先存后解，不拒绝',
                        u'在 adapters/ 或 templates/ 新增注册项后可升级')
             validate(ctx, shell)
+            assign_object_identity(shell, sha, source_id=source_id,
+                                   explicit_measurement_id=measurement_id,
+                                   explicit_dataset_id=dataset_id)
+            set_identity(shell, import_signature=self.registry.parser_signature())
             self.store.register(shell)
             return [shell]
 
-        draft = parse(ctx, chosen, self.registry)       # 4 解析
+        draft = parse(ctx, chosen, self.registry)
         if not draft:
             shell.diag('NO_PARSER', 'maintenance', 'probe', chosen['probe_id'],
                        u'探测器命中但无解析器，按 F4 存档')
             validate(ctx, shell)
+            assign_object_identity(shell, sha, source_id=source_id,
+                                   explicit_measurement_id=measurement_id,
+                                   explicit_dataset_id=dataset_id)
+            set_identity(shell, import_signature=self.registry.parser_signature())
             self.store.register(shell)
             return [shell]
 
         drafts = (draft.get('objects') if isinstance(draft, dict) else None) or [draft]
         multi = len(drafts) > 1
-
         objs = []
         for d in drafts:
             label = d.get('label') if multi else None
             obj = empty_for(path, sha, size, discriminator=label)
             if multi:
                 obj.content_sha256 = _content_key(sha, label)
-            bind(ctx, chosen, d, obj, self.registry.rules)   # 5 绑定
-            validate(ctx, obj)                              # 6 校验
+            bind(ctx, chosen, d, obj, self.registry.rules)
+            validate(ctx, obj)
+            assign_object_identity(obj, sha, discriminator=label,
+                                   source_id=source_id,
+                                   explicit_measurement_id=measurement_id,
+                                   explicit_dataset_id=dataset_id)
+            set_identity(obj, import_signature=self.registry.import_signature(
+                chosen, obj.extensions.get('applied_rules') or []))
             if multi:
                 obj.diag('WIDE_TABLE', 'info', 'layout',
                          'label=%s of %d' % (label, len(drafts)),
@@ -514,7 +543,7 @@ class Pipeline:
 
         _note_wide(draft, objs)
         for obj in objs:
-            self.store.register(obj)                        # 7 登记
+            self.store.register(obj)
         return objs
 
     def import_file(self, path):
@@ -538,11 +567,17 @@ class Pipeline:
         draft = parse(ctx, chosen, self.registry)
         if not draft:
             return None
-        fresh = new_object(path, old.content_sha256, old.raw_bytes)
+        raw_hash = identity_fields(old).get('raw_hash') or next(
+            iter(old.provenance.source_sha256.values()), old.content_sha256)
+        fresh = new_object(path, raw_hash, old.raw_bytes)
         fresh.provenance.source_paths = [path]
-        fresh.provenance.source_sha256 = {path: old.content_sha256}
+        fresh.provenance.source_sha256 = {path: raw_hash}
         bind(ctx, chosen, draft, fresh, self.registry.rules)
         validate(ctx, fresh)
+        set_identity(fresh, **identity_fields(old))
+        set_identity(fresh, semantic_sha256=semantic_sha256(fresh),
+                     import_signature=self.registry.import_signature(
+                         chosen, fresh.extensions.get('applied_rules') or []))
         return self.store.upgrade(old_id, fresh)
 
     def summary(self):

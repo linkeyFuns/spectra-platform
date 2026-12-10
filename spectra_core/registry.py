@@ -343,22 +343,57 @@ class Registry:
                        % (name, ', '.join(r.name for r in self.recipes) or u'无'))
 
     def parser_signature(self):
-        """解析侧指纹 = 探测器 / 解析器 / 模板 / 规则 的 id+version。
+        """解析能力全集的内容指纹，仅用于 F4/unsupported 的重试判定。
 
-        用途：批处理判断「解析能力有没有变」。补一个模板或升级一个解析器之后，
-        之前 `unsupported` 的文件应当自动重试，而不必让人手动 `--no-resume`；
-        反过来，什么都没变时不该白白重算一遍。
+        已解析对象使用 ``import_signature``，只纳入实际选中的解析器、模板和规则，
+        因而无关模板变化不会让全部科学结果失效。
         """
-        import hashlib
+        from .fingerprint import digest, implementation_sha256
+
+        def declarative(item):
+            """声明里只有可序列化的部分参与指纹；可调用对象另按实现文件哈希。"""
+            return {k: v for k, v in item.items() if not callable(v)}
+
+        def resource(item):
+            return {
+                'id': item.get('id') or item.get('name'),
+                'version': item.get('version'),
+                'content': declarative(item),
+                'implementation': implementation_sha256(item.get('detect')
+                                                        or item.get('parse')),
+            }
+
         payload = {
-            'probes': [[p.get('id'), p.get('version')] for p in self.probes],
-            'parsers': [[p.get('id'), p.get('version')] for p in self.parsers],
-            'templates': [[t.get('name'), t.get('version')]
-                          for t in self.templates],
-            'rules': [[r.get('id'), r.get('version')] for r in self.rules],
+            'probes': [resource(p) for p in self.probes],
+            'parsers': [resource(p) for p in self.parsers],
+            'templates': [resource(t) for t in self.templates],
+            'rules': [resource(r) for r in self.rules],
         }
-        blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-        return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+        return digest(payload)
+
+    def import_signature(self, chosen, applied_rule_ids=None):
+        """一次成功导入实际依赖的内容身份。"""
+        from .fingerprint import digest, implementation_sha256, runtime_versions
+
+        probe_id = chosen.get('probe_id')
+        probe_item = next((p for p in self.probes if p.get('id') == probe_id), {})
+        parser_item = next((p for p in self.parser_for(probe_id)
+                            if p.get('parse') is chosen.get('parser')), None)
+        if parser_item is None:
+            parsers = self.parser_for(probe_id)
+            parser_item = parsers[0] if parsers else {}
+        template = chosen.get('template') or {}
+        applied = set(applied_rule_ids or [])
+        payload = {
+            'probe': {'id': probe_id,
+                      'implementation': implementation_sha256(probe_item.get('detect'))},
+            'parser': {'id': parser_item.get('id'),
+                       'implementation': implementation_sha256(parser_item.get('parse'))},
+            'template': template,
+            'rules': [r for r in self.rules if r.get('id') in applied],
+            'runtime': runtime_versions(),
+        }
+        return digest(payload)
 
     def summary(self):
         return {

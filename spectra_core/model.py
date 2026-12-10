@@ -40,7 +40,7 @@ class Measure:
     unit: str
     values: list = field(default_factory=list)
     sigma: list | None = None
-    sigma_origin: str = 'none'          # native / rebuilt / none
+    sigma_origin: str = 'none'          # native / poisson / empirical / none
     missing_semantics: dict = field(default_factory=dict)
 
 
@@ -145,11 +145,10 @@ class DataObject:
 def new_object(path, sha256, raw_bytes, tags=None, discriminator=None):
     """构造逻辑对象。
 
-    `discriminator` 用于"一个文件里有多条谱"的情形（宽表并排列）。
-    它参与 id 派生但不参与内容哈希——同一文件的两条谱必须拿到两个不同的
-    id，否则后一条会覆盖前一条，且不会有任何报错。
+    `discriminator` 用于“一个文件里有多条谱”的情形（宽表并排列）。对象 ID 只由
+    原始内容与谱列区分符决定；路径属于来源记录，不得让同一内容换目录后身份漂移。
     """
-    key = sha256 + path + ('\x00' + discriminator if discriminator else '')
+    key = sha256 + ('\x00' + discriminator if discriminator else '')
     return DataObject(
         id='obj-' + hashlib.sha256(key.encode('utf-8')).hexdigest()[:16],
         version=1,

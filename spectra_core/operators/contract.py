@@ -12,6 +12,15 @@ import hashlib
 import json
 import time
 
+from ..fingerprint import (
+    digest,
+    identity_fields,
+    implementation_sha256,
+    processing_id,
+    runtime_versions,
+    semantic_sha256,
+    set_identity,
+)
 from ..model import DataObject, Provenance, Quality
 
 RANK = {'F0': 0, 'F1': 1, 'F2': 2, 'F3': 3, 'F4': 4}
@@ -93,7 +102,36 @@ class Operator:
                                      if f.get('capability') not in rev]
         out.provenance.operator = '%s@%s' % (self.id, self.version)
         out.provenance.recipe = {'operator': self.id, 'version': self.version,
-                                 'params': conf}
+                                 'params': conf,
+                                 'implementation_sha256': implementation_sha256(self)}
+        parent = identity_fields(obj)
+        step_signature = digest({
+            'operator': self.id, 'version': self.version, 'params': conf,
+            'implementation_sha256': implementation_sha256(self),
+            'parent_processing_id': parent.get('processing_id'),
+        })
+        pid = processing_id(parent.get('measurement_id'),
+                            parent.get('import_signature'), step_signature,
+                            obj.provenance.config_hashes,
+                            parent.get('semantic_sha256'))
+        parents = list(parent.get('parent_processing_ids') or [])
+        if parent.get('processing_id'):
+            parents.append(parent['processing_id'])
+        set_identity(out, raw_hash=parent.get('raw_hash'),
+                     measurement_id=parent.get('measurement_id'),
+                     measurement_confidence=parent.get('measurement_confidence'),
+                     measurement_status=parent.get('measurement_status'),
+                     dataset_id=parent.get('dataset_id'),
+                     source_id=parent.get('source_id'),
+                     discriminator=parent.get('discriminator'),
+                     import_signature=parent.get('import_signature'),
+                     semantic_sha256=semantic_sha256(out),
+                     processing_id=pid, parent_processing_ids=parents)
+        out.id = 'obj-' + digest({'processing_id': pid,
+                                  'semantic_sha256': identity_fields(out).get(
+                                      'semantic_sha256')})[:16]
+        out.content_sha256 = digest({'legacy_content': out.content_sha256,
+                                     'processing_id': pid})
         return out
 
 
@@ -146,17 +184,37 @@ class Recipe:
         self.steps = [{'op': s[0], 'params': dict(s[1] if len(s) > 1 else {})}
                       for s in steps]
 
+    def signature(self, registry):
+        """配方科学签名：有效参数与实际实现内容，而非只信 id/version。"""
+        steps = []
+        for step in self.steps:
+            op = registry[step['op']]
+            params = dict(op.params)
+            params.update(step['params'])
+            steps.append({'op': op.id, 'version': op.version,
+                          'params': params,
+                          'implementation_sha256': implementation_sha256(op)})
+        return digest({'recipe': self.name, 'version': self.version,
+                       'steps': steps,
+                       'runtime': runtime_versions(
+                           needs_scipy=any('fit' in s['op'] for s in steps))})
+
     def identity(self, obj, registry, config_hashes=None):
-        payload = {
-            'recipe': self.name, 'version': self.version,
-            'steps': [{'op': s['op'],
-                       'version': registry[s['op']].version,
-                       'params': s['params']} for s in self.steps],
-            'input': obj.content_sha256,
+        fields = identity_fields(obj)
+        return digest({
+            'recipe_signature': self.signature(registry),
+            'measurement_id': fields.get('measurement_id'),
+            'semantic_sha256': fields.get('semantic_sha256'),
+            'import_signature': fields.get('import_signature'),
             'config': config_hashes or {},
-        }
-        blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-        return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+        })
+
+    def processing_id(self, obj, registry, config_hashes=None):
+        fields = identity_fields(obj)
+        return processing_id(fields.get('measurement_id'),
+                             fields.get('import_signature'),
+                             self.signature(registry), config_hashes or {},
+                             fields.get('semantic_sha256'))
 
     def preflight(self, obj, registry):
         """空跑检查整条链的能力前置，不执行任何算子。
@@ -215,12 +273,20 @@ class Recipe:
         for step in self.steps:
             op = registry[step['op']]
             cur = op.run(cur, **step['params'])
+            params = dict(op.params)
+            params.update(step['params'])
             trace.append({'op': op.id, 'version': op.version,
-                          'params': step['params']})
+                          'params': params,
+                          'implementation_sha256': implementation_sha256(op)})
+        pid = self.processing_id(obj, registry, config_hashes)
+        cur.provenance.config_hashes = dict(config_hashes or {})
         cur.provenance.recipe = {
             'recipe': self.name, 'version': self.version, 'steps': trace,
             'identity': self.identity(obj, registry, config_hashes),
+            'processing_id': pid,
         }
+        set_identity(cur, processing_id=pid,
+                     semantic_sha256=semantic_sha256(cur))
         return cur
 
     def as_dict(self):

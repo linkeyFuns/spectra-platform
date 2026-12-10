@@ -31,6 +31,9 @@ SEM_POISSON = 'poisson'
 SEM_EMPIRICAL = 'empirical'
 SEM_NONE = 'none'
 
+#: 逐点不确定度说明的版本；进入科学指纹（见 fingerprint.SIGMA_POLICY）
+SCHEMA = 'spectra-uncertainty/2'
+
 # 兼容旧值：早期把 poisson 写作 'rebuilt'，历史快照与验收文件里仍是这个串
 LEGACY_POISSON = ('rebuilt',)
 
@@ -85,22 +88,92 @@ def dwell_from(counts, values):
     return med, 1.4826 * mad / med
 
 
+def point_sigma_status(count):
+    """单个计数能不能给出泊松 σ。
+
+    零计数不是"强度已被无误差确定"：N=0 只说明这一窗里没数到光子，σ 未知。
+    负计数、缺失、非整数（已平均/归一化）同样不能直接套泊松模型。
+    """
+    try:
+        fn = float(count)
+    except (TypeError, ValueError):
+        return 'missing'
+    if fn < 0:
+        return 'negative'
+    if fn == 0:
+        return 'zero'
+    if abs(fn - round(fn)) > INTEGER_TOL:
+        return 'non_integer'
+    return 'known'
+
+
 def poisson_sigma(values, counts):
     """σ = x/√N（等价于 √N/T，因为 x = N/T）。
 
-    N≤0（该点没有计数）时给 0.0：0 在这里表示"无信息"，不表示"完全确定"。
-    下游找峰遇到 0 会用邻域噪声兜底（见 peaks.find），出图时该点误差带宽度为 0，
-    视觉上被忽略——这比伪造一个 σ 诚实。
+    计数不可用（0 / 负 / 缺失 / 非整数）时给 ``None``：**未知不等于零**。
+    旧实现给 0.0，下游会把"没有信息"读成"完全确定"，于是零噪声的点能放行
+    正强度峰、积分与拟合给出无限权重。
     """
     out = []
     for v, n in zip(values, counts):
-        try:
-            fv, fn = float(v), float(n)
-        except (TypeError, ValueError):
-            out.append(0.0)
+        if point_sigma_status(n) != 'known':
+            out.append(None)
             continue
-        out.append(fv / math.sqrt(fn) if fn > 0 else 0.0)
+        try:
+            fv = float(v)
+        except (TypeError, ValueError):
+            out.append(None)
+            continue
+        out.append(fv / math.sqrt(float(n)))
     return out
+
+
+def poisson_interval(count, dwell=None, level=0.95):
+    """精确 Garwood 区间；低计数下高斯近似会给出负的下限，不能用。
+
+    scipy 不可用时返回 ``UNAVAILABLE``——不静默退回高斯近似。
+    """
+    status = point_sigma_status(count)
+    if status not in ('known', 'zero'):
+        return {'status': 'NOT_APPLICABLE', 'method': 'garwood',
+                'level': float(level), 'reason': u'计数为 %s，泊松模型不成立' % status}
+    try:
+        from scipy.stats import chi2
+    except ImportError:
+        return {'status': 'UNAVAILABLE', 'method': 'garwood',
+                'level': float(level),
+                'reason': u'scipy 未安装：低计数区间不可用（不退回高斯近似）'}
+    n = float(count)
+    alpha = 1.0 - float(level)
+    lower = 0.0 if n <= 0 else 0.5 * float(chi2.ppf(alpha / 2.0, 2.0 * n))
+    upper = 0.5 * float(chi2.ppf(1.0 - alpha / 2.0, 2.0 * (n + 1.0)))
+    out = {'status': 'OK', 'method': 'garwood', 'level': float(level),
+           'counts_lower': lower, 'counts_upper': upper}
+    if dwell:
+        out.update(dwell_s=float(dwell), lower=lower / float(dwell),
+                   upper=upper / float(dwell), unit='rate')
+    else:
+        out.update(unit='counts')
+    return out
+
+
+def sigma_extension(values, counts=None, dwell=None, level=0.95):
+    """版本化的逐点不确定度说明：状态、删失点数与可用时的精确区间。"""
+    statuses, intervals = [], []
+    for i in range(len(values)):
+        if counts is None:
+            statuses.append('unknown')
+            intervals.append(None)
+            continue
+        n = counts[i] if i < len(counts) else None
+        st = point_sigma_status(n)
+        statuses.append(st)
+        intervals.append(poisson_interval(n, dwell, level)
+                        if st in ('known', 'zero') else None)
+    return {'schema_version': SCHEMA, 'method': 'poisson-garwood',
+            'level': float(level), 'dwell_s': dwell,
+            'censored': sum(1 for s in statuses if s == 'zero'),
+            'status': statuses, 'intervals': intervals}
 
 
 def _diff_mad(seg):
@@ -119,10 +192,15 @@ def _diff_mad(seg):
 
 
 def noise_at(values, i, n_half):
-    """某点邻域的差分 MAD 噪声。找峰逐点兜底用，与 empirical_sigma 同一算式。"""
+    """某点邻域的差分 MAD 噪声。找峰逐点兜底用，与 empirical_sigma 同一算式。
+
+    估不出来（点太少）或估出 0（邻域恒定）时返回 ``None``：0 噪声会让任何正
+    强度都"无限显著"，必须当成"无法判断"而不是"没有噪声"。
+    """
     lo, hi = max(1, i - n_half), min(len(values) - 1, i + n_half)
     seg = [v for v in values[lo:hi + 1] if v is not None]
-    return _diff_mad(seg) or 0.0
+    est = _diff_mad(seg)
+    return est if est and est > 0 else None
 
 
 def _sampled_noise(values, window=None, sample=200):

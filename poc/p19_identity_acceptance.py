@@ -1,0 +1,168 @@
+# -*- coding: utf-8 -*-
+"""P19 验收：对象身份与版本关系（P1-02）。
+
+每条判据都先想清楚"实现错了会看到什么"：
+
+  I1 对象 ID 不含绝对路径（挪目录不该让身份漂移）
+  I2 同内容不同路径、无显式测量 ID → 不静默合并，标歧义并出诊断
+  I3 显式测量 ID 可跨路径合并（同一测量事件的两个副本）
+  I4 不同显式测量 ID → 身份与处理身份都不同
+  I5 语义哈希：语义不同（单位/σ 不同）不得算出同一个摘要
+  I6 派生对象必须记住父处理身份
+  I7 升级保留旧版本并同步 by_hash / by_source
+"""
+import copy
+import json
+import math
+import os
+import random
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLATFORM = os.path.dirname(HERE)
+sys.path.insert(0, PLATFORM)
+
+from spectra_core import Pipeline                                    # noqa: E402
+from spectra_core.fingerprint import (identity_fields,               # noqa: E402
+                                      semantic_sha256)
+from spectra_core.model import Axis, Measure, new_object             # noqa: E402
+from spectra_core.registry import Registry                           # noqa: E402
+
+CHECKS = []
+
+
+def add(name, ok, detail=''):
+    CHECKS.append({'check': name, 'ok': bool(ok), 'detail': str(detail)})
+    print('[%s] %-46s %s' % ('PASS' if ok else 'FAIL', name, detail))
+
+
+def write_series(path, n=120, seed=3, lam=500.0):
+    rng = random.Random(seed)
+    lines = ['wavelength_nm,cps,total_counts']
+    for i in range(n):
+        x = 400.0 + i * 0.5
+        mu = lam + 5000.0 * math.exp(-0.5 * ((x - 430.0) / 0.6) ** 2)
+        cnt = max(1, int(rng.gauss(mu, math.sqrt(mu)) + 0.5))
+        lines.append('%.4f,%.6f,%d' % (x, float(cnt), cnt))
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    return path
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix='p19_identity_')
+    reg = Registry()
+    d1 = os.path.join(tmp, 'dir_one')
+    d2 = os.path.join(tmp, 'dir_two')
+    os.makedirs(d1)
+    os.makedirs(d2)
+    a = write_series(os.path.join(d1, 's.csv'))
+    b = os.path.join(d2, 's.csv')
+    shutil.copyfile(a, b)
+
+    # ---------- I1 对象 ID 不含绝对路径 ----------
+    p1 = Pipeline(registry=reg)
+    o1 = p1.import_paths(a)[0]
+    bad = [c for c in (os.path.dirname(a), d1, ':', '\\', '/') if c and c in o1.id]
+    add('I1 对象 ID 不含绝对路径', not bad and o1.id.startswith('obj-'),
+        'id=%s 命中路径片段=%s' % (o1.id, bad))
+
+    # ---------- I2 同内容不同路径、无显式 ID → 歧义而非静默合并 ----------
+    o2 = p1.import_paths(b)[0]
+    f2 = identity_fields(o2)
+    codes = {d.get('code') for d in o2.diagnostics}
+    same_raw = identity_fields(o1).get('raw_hash') == f2.get('raw_hash')
+    add('I2 同内容不同路径不静默合并，标歧义并出诊断',
+        o2.id != o1.id and same_raw
+        and f2.get('measurement_status') == 'ambiguous'
+        and f2.get('measurement_confidence') == 'inferred'
+        and 'MEASUREMENT_ID_AMBIGUOUS' in codes,
+        'ids=%s/%s status=%s codes=%s' % (o1.id, o2.id,
+                                          f2.get('measurement_status'),
+                                          sorted(c for c in codes if c)))
+
+    # ---------- I3 显式测量 ID 跨路径合并 ----------
+    p2 = Pipeline(registry=reg)
+    x1 = p2.import_paths(a, measurement_id='run-2026-12-10-A')[0]
+    x2 = p2.import_paths(b, measurement_id='run-2026-12-10-A')[0]
+    f3 = identity_fields(x1)
+    srcs = set(x1.provenance.source_paths)
+    add('I3 显式测量 ID 跨路径合并为同一对象',
+        x1.id == x2.id and f3.get('measurement_confidence') == 'explicit'
+        and len(srcs) == 2,
+        'id=%s sources=%d confidence=%s' % (x1.id, len(srcs),
+                                            f3.get('measurement_confidence')))
+
+    # ---------- I4 不同显式测量 ID → 身份与处理身份都不同 ----------
+    p3 = Pipeline(registry=reg)
+    y1 = p3.import_paths(a, measurement_id='run-A')[0]
+    p4 = Pipeline(registry=reg)
+    y2 = p4.import_paths(a, measurement_id='run-B')[0]
+    recipe = reg.recipe('standard_single')
+    pid1 = recipe.processing_id(y1, reg, {})
+    pid2 = recipe.processing_id(y2, reg, {})
+    add('I4 不同测量 ID → 测量身份与处理身份都不同',
+        identity_fields(y1).get('measurement_id')
+        != identity_fields(y2).get('measurement_id') and pid1 != pid2,
+        'mid=%s/%s pid=%s/%s' % (identity_fields(y1).get('measurement_id')[:12],
+                                 identity_fields(y2).get('measurement_id')[:12],
+                                 pid1[:12], pid2[:12]))
+
+    # ---------- I5 语义哈希随语义变化 ----------
+    def make(unit='cps', sigma=None):
+        o = new_object('mem.csv', 'deadbeef', 0)
+        o.axes = [Axis(name='wavelength', quantity='wavelength', unit='nm',
+                       values=[400.0, 400.5, 401.0])]
+        o.measures = [Measure(name='x', quantity='intensity', unit=unit,
+                              values=[1.0, 2.0, 3.0], sigma=sigma,
+                              sigma_origin='native' if sigma else 'none')]
+        return o
+
+    s_plain = semantic_sha256(make())
+    s_unit = semantic_sha256(make(unit='counts'))
+    s_sigma = semantic_sha256(make(sigma=[0.1, 0.2, 0.3]))
+    add('I5 语义不同（单位/σ）不得算出同一摘要',
+        len({s_plain, s_unit, s_sigma}) == 3,
+        'plain=%s unit=%s sigma=%s' % (s_plain[:8], s_unit[:8], s_sigma[:8]))
+
+    # ---------- I6 派生对象记住父处理身份 ----------
+    derived = recipe.run(o1, reg, {})
+    fd = identity_fields(derived)
+    parents = fd.get('parent_processing_ids') or []
+    add('I6 派生对象记录父处理身份与自身处理身份',
+        bool(fd.get('processing_id')) and bool(parents)
+        and derived.id != o1.id,
+        'pid=%s parents=%s' % (str(fd.get('processing_id'))[:12],
+                               [str(p)[:12] for p in parents]))
+
+    # ---------- I7 升级保留旧版本并同步索引 ----------
+    store = p1.store
+    old = store.get(o1.id)
+    new = copy.deepcopy(old)
+    new.quality.fidelity = 'F0'
+    up = store.upgrade(old.id, new)
+    sha = next(iter(old.provenance.source_sha256.values()))
+    add('I7 升级保留旧版本并同步 by_hash / by_source',
+        store.get(old.id) is old and up.id == '%s-v%d' % (old.id, old.version + 1)
+        and old.id in store.by_source.get(sha, [])
+        and up.id in store.by_source.get(sha, [])
+        and any(r.get('type') == 'superseded_by' for r in old.relations)
+        and any(r.get('type') == 'upgraded_from' for r in up.relations),
+        'old=%s new=%s by_source=%d' % (old.id, up.id,
+                                        len(store.by_source.get(sha, []))))
+
+    out = {'poc': 'P19 identity', 'all_passed': all(c['ok'] for c in CHECKS),
+           'checks': CHECKS}
+    with open(os.path.join(HERE, 'p19_result.json'), 'w', encoding='utf-8',
+              newline='\n') as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    print('-' * 60)
+    print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))
+    shutil.rmtree(tmp, ignore_errors=True)
+    return 0 if out['all_passed'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
