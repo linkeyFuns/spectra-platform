@@ -74,6 +74,11 @@ def write_csv(rows, path, obj=None, where=u'表格'):
     if not rows:
         raise ValueError('没有可导出的行')
     keys = list(rows[0].keys())
+    # 某一行多出表头之外的键 = 这张表的列不齐：直接报错，绝不静默丢列
+    # （丢列的文件读回来"看着正常"，数据却少了一半）。
+    extra = sorted({k for r in rows for k in r} - set(keys))
+    if extra:
+        raise ValueError(u'%s 的行含表头之外的列：%s' % (where, '、'.join(extra)))
     head, renamed = unique_headers(keys)
     _diag_headers(obj, renamed, where)
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:

@@ -273,6 +273,18 @@ def main():
         and 'CSV_HEADER_COLLISION' in codes,
         'head=%s codes=%s' % (head, sorted(c for c in codes if c)))
 
+    # ---------- D3 行里多出表头之外的列：报错，不静默丢列 ----------
+    ragged = [{'a': 1, 'b': 2}, {'a': 3, 'b': 4, 'c': 5}]
+    raised, msg = False, ''
+    try:
+        report_mod.write_csv(ragged, os.path.join(tmp, 'ragged.csv'))
+    except ValueError as e:
+        raised, msg = True, str(e)
+    add('D3 行含表头之外的列 → 报错，不静默丢列',
+        raised and 'c' in msg and not os.path.isfile(
+            os.path.join(tmp, 'ragged.csv')),
+        'raised=%s msg=%s' % (raised, msg[:60]))
+
     # ---------- 原始输入未被改动 ----------
     add('E1 原始输入字节未变', sha256_file(src) == src_sha, src_sha[:12])
 
