@@ -196,6 +196,24 @@ def main():
         and '"intact": true' in (r_ver.stdout or ''),
         'export_rc=%d verify_rc=%d' % (r_exp.returncode, r_ver.returncode))
 
+    # ---------- W9 索引契约列在隔离环境可用 ----------
+    db_ix = os.path.join(run_dir, 'ix.db')
+    r_ix = run([py, '-m', 'spectra_core.cli', 'index', 'build', sample,
+                '--db', db_ix], cwd=run_dir)
+    r_find = run([py, '-m', 'spectra_core.cli', 'find', '--db', db_ix,
+                  '--level', 'L1'], cwd=run_dir)
+    r_miss = run([py, '-m', 'spectra_core.cli', 'find', '--db', db_ix,
+                  '--level', 'L4'], cwd=run_dir)
+    # 判据看"命中/不命中"而不是文案：L1 必须查到这条谱，L4 必须查不到。
+    add('W9 索引契约列随包可用（建库后按处理级别检索）',
+        r_ix.returncode == 0 and r_find.returncode == 0
+        and r_miss.returncode == 0
+        and 'sample.csv' in (r_find.stdout or '')
+        and 'sample.csv' not in (r_miss.stdout or ''),
+        'build_rc=%d L1命中=%s L4命中=%s'
+        % (r_ix.returncode, 'sample.csv' in (r_find.stdout or ''),
+           'sample.csv' in (r_miss.stdout or '')))
+
     # ---------- W7 界面静态资源 ----------
     code = (
         'import os;'

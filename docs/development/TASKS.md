@@ -22,7 +22,7 @@
 | P2-07 | 索引投影带契约列（身份与处理级别可检索） | 高 | P2-02 | VERIFIED | `objects` 表加 6 列 + `_migrate()` 就地升级（旧行留 NULL）；`spectra find --measurement-id/--dataset-id/--level`；p23 X1–X2、p4 19/19（真实数据） |
 | P2-06 | 命名规则的平台侧接缝（逐文件测量身份） | 高 | P2-02 | VERIFIED | `run_batch(measurement_ids={路径: ID})` + CLI `--measurement-id/--measurement-ids/--dataset-id/--source-id`；多文件给同一个 measurement_id 一律拒绝（`MEASUREMENT_ID_SCALAR`）；p19 I10–I11。**命名规则本身仍待你确定** |
 | P1-06 | 版本号提升到 0.22.0 | 中 | — | VERIFIED | `VERSION` / `pyproject.toml` / README 已同步为 0.22.0；p17 D3 随之断言 0.22.0（17/17）。**未发布 Release、未推送** |
-| P1-07 | 普通 wheel 打包与隔离环境安装 | 高 | Phase 2 门槛 | VERIFIED | 数据目录成为包 + package-data；`poc/p21_wheel_acceptance.py` 在隔离 venv 实跑 8/8（含数据契约 CLI 往返） |
+| P1-07 | 普通 wheel 打包与隔离环境安装 | 高 | Phase 2 门槛 | VERIFIED | 数据目录成为包 + package-data；`poc/p21_wheel_acceptance.py` 在隔离 venv 实跑 9/9（含数据契约 CLI 往返与索引契约列检索） |
 | P1-08 | 输出指纹与陈旧提示（配置变化不重算，但必须明说） | 中 | P1-01 | VERIFIED | `poc/p20_cache_acceptance.py` G2/G4（11/11）；清单与状态都记 `output_signature` |
 | P1-09 | 配置变化时自动重画（不重算科学） | 中 | Phase 2 | PENDING | 当前只能靠 `--no-resume` 重跑；自动重画需要能持久化处理结果 |
 | P2-01 | 外部数字孪生导出口径（ArSpecTwin 薄适配的平台侧） | 高 | P1-07 | VERIFIED | `spectra_core/integration.py` + `poc/p22_twin_export_acceptance.py`（9/9）；契约与对方侧建议见 `docs/development/ARSPECTWIN_INTEGRATION.md`。**ArSpecTwin 仓库未改** |

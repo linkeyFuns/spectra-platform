@@ -624,6 +624,8 @@ class Pipeline:
         set_identity(fresh, semantic_sha256=semantic_sha256(fresh),
                      import_signature=self.registry.import_signature(
                          chosen, fresh.extensions.get('applied_rules') or []))
+        # 升级出来的对象同样要盖契约戳：否则它和正常导入的对象在契约字段上不一致。
+        _stamp_contract(fresh)
         return self.store.upgrade(old_id, fresh)
 
     def summary(self):
