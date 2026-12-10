@@ -31,6 +31,23 @@
 | P2-04 | 元数据标准 `spectra-metadata/1` | 高 | P2-02 | VERIFIED | `spectra_core/metadata.py`；只报告缺失、不编造；报告页写出级别与缺失项；p23 M1–M2 |
 | P2-05 | 可迁移数据包 `spectra-package/1` | 高 | P2-02 | VERIFIED | `spectra_core/package.py` + CLI `spectra package export/verify/show/import`；清单为提交点、逐对象哈希校验、拒绝未知 schema 与篡改；p23 P1–P5、p21 W8；p23 C1 覆盖**所有可运行配方**（18 项） |
 
+## Phase 2 验收对照
+
+| 要求 | 结论 | 证据 |
+| --- | --- | --- |
+| 数据目录随普通 wheel 分发，隔离环境全链路可用 | 满足 | `poc/p21_wheel_acceptance.py` 9/9 |
+| 对象可校验、可重建，未知 schema 不静默迁移 | 满足 | `spectra_core/schema.py`；p23 S1–S6 |
+| 处理级别 L0–L4 由证据推导 | 满足 | `spectra_core/levels.py`；p23 L1–L5 |
+| 元数据标准只报缺失、不编造 | 满足 | `spectra_core/metadata.py`；p23 M1–M2 |
+| 可迁移数据包（清单为提交点、逐对象哈希、拒收篡改与未知 schema） | 满足 | `spectra_core/package.py` + CLI；p23 P1–P5 |
+| 契约覆盖平台自身产出（所有可运行配方） | 满足 | p23 C1（6 个配方；`dark_single` 无伴随暗谱按设计拒绝，记跳过） |
+| 外部系统导出口径（单位显式、未知留空、拒绝重复扣暗谱） | 满足 | `spectra_core/integration.py`；p22 9/9 |
+| 索引投影带契约列且旧库可升级 | 满足 | p23 X1–X2；p4（真实数据）19/19 |
+| 命名规则：平台侧接缝 | 满足 | `measurement_ids={路径: ID}` + CLI；p19 I10–I11 |
+| 命名规则：规则本身 | **未满足（用户暂缓）** | 无显式 ID 时仍给推断身份并标 `inferred` |
+| 持久 ObjectStore | 按计划不提前做 | ROADMAP 明确等真实规模与迁移需求 |
+| 合并到 `main` + v0.23.0 + 发布 Release | **待授权** | 需动远端，未执行 |
+
 ## Phase 1 验收门槛对照
 
 | 门槛 | 结论 |
