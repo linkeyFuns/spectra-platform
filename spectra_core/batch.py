@@ -149,12 +149,20 @@ def _write_report(path, ctx, rows, summary):
             note = u'与 `%s` 同内容' % (r.get('dup_of') or '')
         elif r['status'] == 'skipped':
             note = r.get('message') or u'处理身份未变且产物完整，未重算'
+            if r.get('output_stale'):
+                note += u'；**出图/报告配置已变，旧产物未重画**（需要新图用 --no-resume）'
         name = os.path.basename(r['path'])
         if r.get('label'):
             name = u'%s · %s' % (name, r['label'])
         lines.append(u'| %s | %s | %s | %s |' % (
             _md(name), r['status'],
             r.get('fidelity') or '-', _md(note)[:120]))
+    stale = [r for r in rows if r.get('output_stale')]
+    if stale:
+        lines += ['', u'## 出图/报告配置已变但未重画', '',
+                  u'- %d 条的出图或报告配置与上次不同：科学依赖没变，所以没有重算，'
+                  u'旧产物仍是按上次配置生成的。' % len(stale),
+                  u'- 需要按新配置出图时用 `--no-resume` 重跑。']
     if by['failed'] or by['blocked']:
         lines += ['', u'## 未产出清单（按原因）', '']
         for k in ('failed', 'blocked', 'unsupported'):
@@ -294,6 +302,7 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
                         'recipe_identity': r.get('recipe_identity'),
                         'label': r.get('label'),
                         'manifest': r.get('manifest'),
+                        'output_signature': r.get('output_signature'),
                         'outputs': _snapshot_outputs(r.get('outputs') or []),
                     }
                 _atomic_write_json(state_path, {'schema': SCHEMA, 'sig': sig,
@@ -353,7 +362,8 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
                          'outputs': r.get('outputs') or [],
                          'object_id': r.get('object_id'), 'dup_of': None,
                          'processing_id': r.get('processing_id'),
-                         'recipe_identity': r.get('recipe_identity')})
+                         'recipe_identity': r.get('recipe_identity'),
+                         'output_stale': bool(r.get('output_stale'))})
     summary = {'total': len(entries), 'unique': len(seen),
                'objects': len(rows),
                'recipe': recipe.name, 'sig': sig,

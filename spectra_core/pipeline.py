@@ -402,6 +402,23 @@ def validate(ctx, obj):
                      ';'.join('%.3f-%.3f' % (a, b) for a, b in holes),
                      u'采样网格断裂 %d 处：该段不插值、不参与比较，出图断开'
                      % len(holes))
+    # 计数不可用（零/负/非整数/缺失）导致 σ 未知的点，必须在导入阶段点名：
+    # 只在 σ 列里留空格子，用户看不到"为什么空"。
+    for name, det in (obj.extensions.get('sigma_detail') or {}).items():
+        tally = {}
+        for st in (det.get('status') or []):
+            if st != 'known':
+                tally[st] = tally.get(st, 0) + 1
+        if tally:
+            obj.diag('SIGMA_POINTS_UNKNOWN', 'maintenance', 'sigma',
+                     '%s %s' % (name, ','.join('%s=%d' % kv
+                                               for kv in sorted(tally.items()))),
+                     u'“%s”有 %d 个点的 σ 未知（%s）：这些点不参与显著性判断，'
+                     u'含它们的积分/拟合汇总不确定度也标未知'
+                     % (name, sum(tally.values()),
+                        u'、'.join('%s %d 个' % kv for kv in sorted(tally.items()))),
+                     u'核对计数列（零/负/非整数/缺失）或补 σ 列')
+
     for mi, m in enumerate(obj.measures):
         origin = normalise(m.sigma_origin)
         if origin == SEM_NATIVE:

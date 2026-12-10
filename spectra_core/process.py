@@ -188,6 +188,18 @@ def process_file(path, recipe, registry, outdir, stem=None, plot=True,
     return rows
 
 
+def output_signature(plot, measure, style):
+    """出图/报告配置的指纹：**不混入**科学处理身份。
+
+    样式变了不等于科学结果变了，所以不能让它触发重算；但也不能装作没变——
+    续跑时用它判断"旧产物是按另一套出图规格画的"，并明确说出来。
+    """
+    from . import plot_styles
+    from .fingerprint import digest
+    used = style if isinstance(style, dict) else plot_styles.resolve(style)
+    return digest({'plot': bool(plot), 'measure': measure, 'style': used})
+
+
 def _process_object(obj, path, recipe, registry, stem, title, plot=True,
                     measure=None, render_lock=None, plot_style=None,
                     dark=None, label=None, cache_lookup=None, auto_stem=True):
@@ -195,10 +207,12 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
     row = {'status': 'failed', 'code': None, 'message': '',
            'fidelity': None, 'outputs': [], 'object_id': None,
            'recipe_identity': None, 'processing_id': None, 'notes': [],
-           'label': label, 'manifest': None}
+           'label': label, 'manifest': None, 'output_signature': None,
+           'output_stale': False}
     try:
         row['object_id'] = obj.id
         row['fidelity'] = obj.quality.fidelity
+        row['output_signature'] = output_signature(plot, measure, plot_style)
 
         # 存档对象（F4）：不套配方。缺解析器不是错误，补模板后可升级重解析。
         # 处理身份仍带配方签名：换配方后报告必须重新给出"这份数据在本任务下
@@ -246,6 +260,14 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
                        object_id=cached.get('object_id'),
                        manifest=cached.get('manifest'),
                        recipe_identity=cached.get('recipe_identity'))
+            # 科学依赖没变所以不重算；但出图/报告配置变了就必须说破：
+            # 静默沿用旧图，等于让人拿着上一套规格的图去投稿。
+            if cached.get('output_signature') not in (None,
+                                                      row['output_signature']):
+                row['output_stale'] = True
+                row['notes'].append(
+                    u'出图/报告配置与上次不同（样式或出图开关）：本条未重算，'
+                    u'旧产物仍是按上次配置生成的；需要新图请用 --no-resume')
             return row
 
         res = recipe.run(obj, registry, dependencies)
@@ -323,7 +345,8 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
                 stage, pairs, final_stem + '.manifest.json',
                 {'processing_id': pid, 'object_id': res.id,
                  'recipe': recipe.name,
-                 'recipe_identity': row.get('recipe_identity')})
+                 'recipe_identity': row.get('recipe_identity'),
+                 'output_signature': row.get('output_signature')})
 
         row.update(status='ok', manifest=os.path.abspath(manifest),
                    outputs=[os.path.abspath(v) for v in files.values()])

@@ -467,6 +467,28 @@ def main():
             'SIGMA_NONPOSITIVE' in codes8, len(bad8), row8[u'σ'],
             (base8.measures[0].sigma or [None])[0]))
 
+    # ---------- Z9 负 / 非整数 / 缺失计数分别处理 ----------
+    pz9 = os.path.join(tmp, 'odd_counts.csv')
+    rows9 = [(400.0, 500.0, '500'), (400.5, 500.0, '-3'), (401.0, 500.0, '12.5'),
+             (401.5, 500.0, ''), (402.0, 500.0, '0'), (402.5, 500.0, '500')]
+    lines9 = ['wavelength_nm,cps,total_counts']
+    lines9 += ['%.4f,%.6f,%s' % r for r in rows9]
+    with open(pz9, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines9) + '\n')
+    oz9, _ = pipe.import_file(pz9)
+    m9 = oz9.measures[0]
+    det9 = (oz9.extensions.get('sigma_detail') or {}).get(m9.name) or {}
+    codes9 = {d.get('code') for d in oz9.diagnostics}
+    want9 = ['known', 'negative', 'non_integer', 'missing', 'zero', 'known']
+    add('Z9 负/非整数/缺失计数分别记状态，σ 一律未知',
+        m9.sigma[0] is not None and m9.sigma[5] is not None
+        and all(m9.sigma[i] is None for i in (1, 2, 3, 4))
+        and (det9.get('status') or []) == want9
+        and 'SIGMA_POINTS_UNKNOWN' in codes9,
+        'σ=%s status=%s 诊断=%s' % (
+            [('None' if s is None else 'ok') for s in m9.sigma],
+            det9.get('status'), 'SIGMA_POINTS_UNKNOWN' in codes9))
+
     # ---------- 汇总 ----------
     # 跳过项不进 all_passed：跳过不是通过，也不算失败。
     n_skip = sum(1 for c in CHECKS if c.get('skip'))

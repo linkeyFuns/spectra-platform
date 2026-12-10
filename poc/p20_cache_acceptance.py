@@ -147,12 +147,35 @@ def main():
     out3 = os.path.join(tmp, 'out3')
     run_batch([src], out3, 'standard_single', reg, workers=1, plot=True,
               plot_style=plot_styles.resolve(None))
+    # 注意：默认样式就是 nature_1col，拿它当"换了样式"会让判据变成空的。
     r_style = run_batch([src], out3, 'standard_single', reg, workers=1,
-                        plot=True, plot_style=plot_styles.resolve('nature_1col'))
+                        plot=True, plot_style=plot_styles.resolve('thesis_a4'))
     add('G2 换绘图样式 → 科学处理身份不变 → 跳过',
         r_style['summary']['skipped'] == 1 and r_style['summary']['ok'] == 0,
         'skipped=%d ok=%d（样式不混入科学指纹；需要重画时用 --no-resume）' % (
             r_style['summary']['skipped'], r_style['summary']['ok']))
+
+    # ---------- G4 配置变化必须被说出来（不许静默沿用旧图） ----------
+    stale_rows = [r for r in r_style['rows'] if r['status'] == 'skipped']
+    rep_style = open(r_style['files']['report'], encoding='utf-8').read()
+    # 提示是相对**磁盘上那一代**说的：跳过的运行不会重画，所以再跑一次同样式仍然
+    # 该提示；只有真正按新配置重算过（--no-resume）之后，提示才该消失。
+    r_force = run_batch([src], out3, 'standard_single', reg, workers=1,
+                        plot=True, resume=False,
+                        plot_style=plot_styles.resolve('thesis_a4'))
+    r_after = run_batch([src], out3, 'standard_single', reg, workers=1,
+                        plot=True, plot_style=plot_styles.resolve('thesis_a4'))
+    after_rows = [r for r in r_after['rows'] if r['status'] == 'skipped']
+    add('G4 配置变化被明确标出；按新配置重算后提示消失',
+        len(stale_rows) == 1 and stale_rows[0].get('output_stale') is True
+        and u'出图/报告配置已变' in rep_style
+        and r_force['summary']['ok'] == 1
+        and len(after_rows) == 1
+        and after_rows[0].get('output_stale') is False,
+        '变后 stale=%s 报告有提示=%s 重算 ok=%d 重算后续跑 stale=%s' % (
+            stale_rows[0].get('output_stale') if stale_rows else None,
+            u'出图/报告配置已变' in rep_style, r_force['summary']['ok'],
+            after_rows[0].get('output_stale') if after_rows else None))
 
     # ---------- G3 无关模板变化不改变处理身份（指纹只含实际依赖） ----------
     reg_u = Registry()
