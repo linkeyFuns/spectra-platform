@@ -8,9 +8,9 @@
 
 ---
 
-## [0.22.0] 未发布 - 2026-12-10
+## [0.22.0] - 2026-12-10
 
-版本号已提到 0.22.0（`VERSION` 与 `pyproject.toml` 同步），但**没有发布 Release、没有推送远程**。
+已发布 Release（tag `v0.22.0`）。
 规范见 `docs/development/DECISIONS.md`，实跑结果见 `docs/development/VALIDATION.md`。
 
 **续跑改成按"处理身份"判。** 换配方、改显式参数、改算子**默认**参数、算子实现代码变
