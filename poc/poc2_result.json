@@ -2,10 +2,10 @@
  "status": "ok",
  "poc": "PoC-2 只读导入 + 前后哈希断言",
  "snapshot": {
-  "files": 2721,
-  "total_bytes": 97901366,
-  "digest_before": "6d8c8da8b00ab16ff3702958e28953f1e4726c82393b7926a24208c6b694a7f5",
-  "digest_after": "6d8c8da8b00ab16ff3702958e28953f1e4726c82393b7926a24208c6b694a7f5",
+  "files": 2886,
+  "total_bytes": 98230901,
+  "digest_before": "a2619cb17cc414fa689519a340c55293cf0d41592f7898fc164fb76632e7d354",
+  "digest_after": "a2619cb17cc414fa689519a340c55293cf0d41592f7898fc164fb76632e7d354",
   "identical": true,
   "changed_files": []
  },
@@ -21,275 +21,103 @@
  "samples": [
   {
    "path": "现场验证_SR430快照/spectrum_200-1000nm_step0.1nm_grAuto_bwth14_20261022112443.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 344870,
-   "comment_lines_in_head": 9,
-   "comment_has_cjk": true,
-   "header": "wavelength_nm,cps,cps_bg_sub,total_counts,peak_bin,peak_bin_idx,nrec,elapsed_s,cps_sigma",
-   "columns": [
-    "wavelength_nm",
-    "cps",
-    "cps_bg_sub",
-    "total_counts",
-    "peak_bin",
-    "peak_bin_idx",
-    "nrec",
-    "elapsed_s",
-    "cps_sigma"
+   "exists": false,
+   "observed": null,
+   "diagnostics": [
+    "文件不存在——黄金样本集路径需回填"
    ],
-   "n_columns": 9,
-   "axis_candidate": "wavelength_nm",
-   "has_cps_sigma": true,
-   "has_total_counts": true,
-   "has_total_only": false,
-   "kind_known": true,
-   "status_segment": false,
-   "legacy_name": false,
-   "comma_rows_total": 8003,
-   "observed": "F0",
-   "diagnostics": [],
    "id": "G01",
    "expect": "F0",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/spectrum_20260923_1932_hwtest.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 768,
-   "comment_lines_in_head": 6,
-   "comment_has_cjk": true,
-   "header": "wavelength_nm,cps,cps_bg_sub,total_counts,peak_bin,peak_bin_idx,nrec,elapsed_s",
-   "columns": [
-    "wavelength_nm",
-    "cps",
-    "cps_bg_sub",
-    "total_counts",
-    "peak_bin",
-    "peak_bin_idx",
-    "nrec",
-    "elapsed_s"
-   ],
-   "n_columns": 8,
-   "axis_candidate": "wavelength_nm",
-   "has_cps_sigma": false,
-   "has_total_counts": true,
-   "has_total_only": false,
-   "kind_known": true,
-   "status_segment": false,
-   "legacy_name": true,
-   "comma_rows_total": 4,
-   "observed": "F0",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "无 cps_sigma 列，按 total_counts 重建 σ；21:25 定案：重建不降级，仍可 F0，但须标\"重建\"、不得当原生不确定度",
-    "老格式命名（2026-10-22 前）：溯源四件套缺失，记入 Quality，不降保真度"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G02",
    "expect": "F0",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/timescan_20261008_132847_ts132836.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 1925,
-   "comment_lines_in_head": 5,
-   "comment_has_cjk": true,
-   "header": "time_iso,elapsed_s,index,wl_nm,cps,cps_net,total_counts,peak_bin_counts,nrec",
-   "columns": [
-    "time_iso",
-    "elapsed_s",
-    "index",
-    "wl_nm",
-    "cps",
-    "cps_net",
-    "total_counts",
-    "peak_bin_counts",
-    "nrec"
-   ],
-   "n_columns": 9,
-   "axis_candidate": "time_iso",
-   "has_cps_sigma": false,
-   "has_total_counts": true,
-   "has_total_only": false,
-   "kind_known": true,
-   "status_segment": false,
-   "legacy_name": true,
-   "comma_rows_total": 21,
-   "observed": "F0",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "无 cps_sigma 列，按 total_counts 重建 σ；21:25 定案：重建不降级，仍可 F0，但须标\"重建\"、不得当原生不确定度",
-    "老格式命名（2026-10-22 前）：溯源四件套缺失，记入 Quality，不降保真度"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G03",
    "expect": "F0",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/discscan_dclv-0.006to0.004V_step0.001V_nrec3_aborted_20261029104716.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 833,
-   "comment_lines_in_head": 2,
-   "comment_has_cjk": true,
-   "header": "dclv_v,cps,total_counts,records,elapsed_s",
-   "columns": [
-    "dclv_v",
-    "cps",
-    "total_counts",
-    "records",
-    "elapsed_s"
-   ],
-   "n_columns": 5,
-   "axis_candidate": "dclv_v",
-   "has_cps_sigma": false,
-   "has_total_counts": true,
-   "has_total_only": false,
-   "kind_known": true,
-   "status_segment": true,
-   "legacy_name": false,
-   "comma_rows_total": 5,
-   "observed": "F1",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "无 cps_sigma 列，按 total_counts 重建 σ；21:25 定案：重建不降级，仍可 F0，但须标\"重建\"、不得当原生不确定度",
-    "状态段：残缺数据可见可检索，不进正式统计"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G04",
    "expect": "F1",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/discscan_dclv-0.006to0.004V_step0.001V_nrec3_fail1_20261029104746.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 996,
-   "comment_lines_in_head": 2,
-   "comment_has_cjk": true,
-   "header": "dclv_v,cps,total_counts,records,elapsed_s",
-   "columns": [
-    "dclv_v",
-    "cps",
-    "total_counts",
-    "records",
-    "elapsed_s"
-   ],
-   "n_columns": 5,
-   "axis_candidate": "dclv_v",
-   "has_cps_sigma": false,
-   "has_total_counts": true,
-   "has_total_only": false,
-   "kind_known": true,
-   "status_segment": true,
-   "legacy_name": false,
-   "comma_rows_total": 11,
-   "observed": "F1",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "无 cps_sigma 列，按 total_counts 重建 σ；21:25 定案：重建不降级，仍可 F0，但须标\"重建\"、不得当原生不确定度",
-    "状态段：残缺数据可见可检索，不进正式统计"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G05",
    "expect": "F1",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/aba_20260923_1013.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 196,
-   "comment_lines_in_head": 1,
-   "comment_has_cjk": true,
-   "header": "abs_time,elapsed_s,step,cps,total",
-   "columns": [
-    "abs_time",
-    "elapsed_s",
-    "step",
-    "cps",
-    "total"
-   ],
-   "n_columns": 5,
-   "axis_candidate": "abs_time",
-   "has_cps_sigma": false,
-   "has_total_counts": false,
-   "has_total_only": true,
-   "kind_known": false,
-   "status_segment": false,
-   "legacy_name": false,
-   "comma_rows_total": 3,
-   "observed": "F2",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "轴名需模板/推测（abs_time）：推测项须逐项标待确认",
-    "无 σ 列且无 total_counts：不得伪造不确定度"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G06",
    "expect": "F2/F3",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/baseline_200-1000nm_standard_stitched_20261022.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 137278,
-   "comment_lines_in_head": 5,
-   "comment_has_cjk": false,
-   "header": "wavelength_nm,cps,grating",
-   "columns": [
-    "wavelength_nm",
-    "cps",
-    "grating"
-   ],
-   "n_columns": 3,
-   "axis_candidate": "wavelength_nm",
-   "has_cps_sigma": false,
-   "has_total_counts": false,
-   "has_total_only": false,
-   "kind_known": false,
-   "status_segment": false,
-   "legacy_name": false,
-   "comma_rows_total": 8002,
-   "observed": "F1",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "非规范命名但列头自描述 + 注释上下文：语义不靠推测",
-    "无 σ 列且无 total_counts：不得伪造不确定度",
-    "注释头为英文自由文本：需按头格式分派解析器"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G07",
    "expect": "F1",
-   "match": true
+   "match": null
   },
   {
    "path": "现场验证_SR430快照/dark_2A_HVoff_20260921_1434.csv",
-   "exists": true,
-   "encoding": "utf-8",
-   "bytes": 4003,
-   "comment_lines_in_head": 0,
-   "comment_has_cjk": false,
-   "header": "bin,count",
-   "columns": [
-    "bin",
-    "count"
-   ],
-   "n_columns": 2,
-   "axis_candidate": "bin",
-   "has_cps_sigma": false,
-   "has_total_counts": false,
-   "has_total_only": false,
-   "kind_known": false,
-   "status_segment": false,
-   "legacy_name": false,
-   "comma_rows_total": 587,
-   "observed": "F2",
+   "exists": false,
+   "observed": null,
    "diagnostics": [
-    "非规范命名且无注释上下文：条件与溯源未知",
-    "bin 索引为平台合法自变量（配 T_BIN 可换算时间轴），不得因不是波长判 F3",
-    "无 σ 列且无 total_counts：不得伪造不确定度"
+    "文件不存在——黄金样本集路径需回填"
    ],
    "id": "G08",
    "expect": "F2",
-   "match": true
+   "match": null
   }
  ],
- "findings": [],
+ "findings": [
+  "G01 样本集未定义保真度等级（需回填）",
+  "G02 样本集未定义保真度等级（需回填）",
+  "G03 样本集未定义保真度等级（需回填）",
+  "G04 样本集未定义保真度等级（需回填）",
+  "G05 样本集未定义保真度等级（需回填）",
+  "G06 样本集未定义保真度等级（需回填）",
+  "G07 样本集未定义保真度等级（需回填）",
+  "G08 样本集未定义保真度等级（需回填）"
+ ],
  "limitations": [
   "探针的分级规则是验证用启发式，不是产品导入器实现；产品规则待 P1 S1 落地并用全样本回归",
   "仅覆盖 G01-G08；G09-G16 与 B/C 组注入用例未跑",

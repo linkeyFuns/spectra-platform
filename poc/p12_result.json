@@ -146,12 +146,12 @@
   {
    "name": "D3 报告里出现尖峰清单与统计",
    "ok": true,
-   "detail": "report=1132 字"
+   "detail": "report=1150 字"
   },
   {
-   "name": "D4 真实汇总表用旧配方仍跑通",
+   "name": "D4 真实汇总表不在，跳过",
    "ok": true,
-   "detail": "ok=8"
+   "detail": "SKIP"
   },
   {
    "name": "E1 既有配方前置检查全绿",
