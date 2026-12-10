@@ -15,9 +15,12 @@
 
 本模块只读输入；所有产物写在 out_dir 下。
 """
+import hashlib
 import os
 
+from . import publish
 from . import report as report_mod
+from .fingerprint import dependency_sha256
 from .operators.contract import OperatorError
 
 
@@ -35,6 +38,19 @@ def safe_token(text, limit=24):
     return (out[:limit] or 'col')
 
 
+def label_token(label, limit=24):
+    """宽表列名当文件名片段：清洗或截断过就附加原标签哈希。
+
+    只截断不补哈希，两个长标签前 24 个字符相同时会撞成同一个文件名——
+    撞名不是"重命名不好看"，是两份不同谱的产物互相覆盖。
+    """
+    raw = str(label or '')
+    tok = safe_token(raw, limit)
+    if tok != raw.strip():
+        tok = '%s~%s' % (tok, hashlib.sha256(raw.encode('utf-8')).hexdigest()[:6])
+    return tok
+
+
 def unique_stem(path, content_sha, outdir, label=None, used=None):
     """稳定且唯一：`名字__内容哈希前 8 位`。
 
@@ -45,13 +61,18 @@ def unique_stem(path, content_sha, outdir, label=None, used=None):
     base = '%s__%s' % (safe_stem(path), (content_sha or '')[:8])
     if label:
         # 宽表多条谱：内容哈希已能区分，再带列名是为了人只看文件名就知道是哪一列
-        base += '-' + safe_token(label)
+        base += '-' + label_token(label)
     if used is not None:
-        used.add(base)
+        # Windows 文件名不区分大小写：'A' 与 'a' 在同一目录里就是同一个文件。
+        if base.lower() in used:
+            base += '~' + hashlib.sha256(
+                ('%s|%s' % (path, label)).encode('utf-8')).hexdigest()[:6]
+        used.add(base.lower())
     return os.path.join(outdir, base)
 
 
-def write_report(path, res, recipe, files, notes, stem, title=None):
+def write_report(path, res, recipe, files, notes, stem, title=None,
+                 out_path=None):
     """一页纸报告：这张图/表能信到什么程度，限制与不可用项必须写出来。"""
     lines = [u'# %s' % (title or os.path.basename(path)), '']
     src = os.path.basename(path)
@@ -98,7 +119,7 @@ def write_report(path, res, recipe, files, notes, stem, title=None):
     lines += ['', u'## 产物', '']
     lines += [u'- `%s` — %s' % (os.path.basename(v), k)
               for k, v in sorted(files.items())]
-    out = stem + '.report.md'
+    out = out_path or (stem + '.report.md')
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines) + '\n')
     return out
@@ -106,7 +127,8 @@ def write_report(path, res, recipe, files, notes, stem, title=None):
 
 def process_file(path, recipe, registry, outdir, stem=None, plot=True,
                  measure=None, pipeline=None, render_lock=None,
-                 plot_style=None, dark=None):
+                 plot_style=None, dark=None, source_id=None,
+                 measurement_id=None, dataset_id=None, cache_lookup=None):
     """处理一个文件的**全部**对象并落盘；返回逐谱结果列表，从不抛异常。
 
     为什么返回列表：一个文件可能是宽表（一列轴并排多条谱）。硬合并成一条会
@@ -130,7 +152,9 @@ def process_file(path, recipe, registry, outdir, stem=None, plot=True,
         # 是"配置错误伪装成数据处理失败"的典型形态。
         if outdir:
             os.makedirs(outdir, exist_ok=True)
-        objs = p.import_paths(path)
+        objs = p.import_paths(path, source_id=source_id,
+                              measurement_id=measurement_id,
+                              dataset_id=dataset_id)
     except Exception as e:                              # noqa: BLE001
         return [{'status': 'failed', 'code': type(e).__name__,
                  'message': _one_line(e), 'fidelity': None, 'outputs': [],
@@ -139,50 +163,70 @@ def process_file(path, recipe, registry, outdir, stem=None, plot=True,
 
     multi = len(objs) > 1
     rows = []
+    used = set()
     for obj in objs:
         label = None
         if multi and obj.measures:
             label = obj.measures[0].name
         if multi:
             # 每条谱各一套产物；名字带列名，人不必打开报告才知道是哪一列
-            s = unique_stem(path, obj.content_sha256, outdir, label=label)
+            s = unique_stem(path, obj.content_sha256, outdir, label=label,
+                            used=used)
+            auto = True
+        elif stem:
+            # 调用方点名了产物前缀：名字由调用方负责，平台不再加身份后缀
+            s, auto = stem, False
         else:
-            s = stem or unique_stem(path, obj.content_sha256, outdir)
+            s, auto = unique_stem(path, obj.content_sha256, outdir), True
         title = os.path.basename(path)
         if label:
             title = u'%s · %s' % (title, label)
         rows.append(_process_object(
             obj, path, recipe, registry, s, title, plot=plot, measure=measure,
             render_lock=render_lock, plot_style=plot_style, dark=dark,
-            label=label))
+            label=label, cache_lookup=cache_lookup, auto_stem=auto))
     return rows
 
 
 def _process_object(obj, path, recipe, registry, stem, title, plot=True,
                     measure=None, render_lock=None, plot_style=None,
-                    dark=None, label=None):
+                    dark=None, label=None, cache_lookup=None, auto_stem=True):
     """对单个已导入对象跑配方并落盘；**从不抛异常**。"""
-    from . import report as report_mod2  # noqa: F401
     row = {'status': 'failed', 'code': None, 'message': '',
            'fidelity': None, 'outputs': [], 'object_id': None,
-           'recipe_identity': None, 'notes': [], 'label': label}
+           'recipe_identity': None, 'processing_id': None, 'notes': [],
+           'label': label, 'manifest': None}
     try:
         row['object_id'] = obj.id
         row['fidelity'] = obj.quality.fidelity
 
         # 存档对象（F4）：不套配方。缺解析器不是错误，补模板后可升级重解析。
+        # 处理身份仍带配方签名：换配方后报告必须重新给出"这份数据在本任务下
+        # 仍不可处理"，而不是沿用上一配方的结论记成 skipped。
         if obj.quality.fidelity == 'F4':
+            row['processing_id'] = recipe.processing_id(obj, registry, {})
+            cached = cache_lookup(row['processing_id']) if cache_lookup else None
+            if cached:
+                row.update(status='skipped',
+                           outputs=[o.get('path') if isinstance(o, dict) else o
+                                    for o in cached.get('outputs') or []],
+                           object_id=cached.get('object_id'),
+                           manifest=cached.get('manifest'),
+                           message=cached.get('message'))
+                return row
             row.update(status='unsupported', code='NO_PARSER',
                        message=why_unsupported(path, obj))
             return row
 
         # 伴随暗谱：只有配方真的要用时才去找（见 process_file 说明）
+        dependencies = {}
         if any(getattr(registry[s['op']], 'needs_dark', False)
                for s in recipe.steps):
             from . import darks as darks_mod
             payload, note = darks_mod.resolve(obj, path, registry, dark)
             if payload:
                 obj.extensions['dark'] = payload
+                dependencies['dark'] = dependency_sha256(payload)
                 row['notes'].append(note)
 
         # 先空跑前置检查：被禁能力在这里拦下，绝不留下半成品
@@ -193,50 +237,96 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
                        notes=[x for x in (bad.get('suggestion'),) if x])
             return row
 
-        res = recipe.run(obj, registry)
+        row['processing_id'] = recipe.processing_id(obj, registry, dependencies)
+        cached = cache_lookup(row['processing_id']) if cache_lookup else None
+        if cached:
+            row.update(status='skipped',
+                       outputs=[o.get('path') if isinstance(o, dict) else o
+                                for o in cached.get('outputs') or []],
+                       object_id=cached.get('object_id'),
+                       manifest=cached.get('manifest'),
+                       recipe_identity=cached.get('recipe_identity'))
+            return row
+
+        res = recipe.run(obj, registry, dependencies)
         row['recipe_identity'] = (res.provenance.recipe or {}).get('identity')
+        # 命名、清单与缓存键统一用**跑之前**算出的处理身份：三者必须同一个值，
+        # 否则清单校验会对不上自己刚写的产物。
+        pid = row['processing_id']
 
-        files, notes = {}, row['notes']
-        files['curves'] = report_mod.curves_csv(res, stem + '.curves.csv')
-        peaks = report_mod.peaks_table(res)
-        if peaks:
-            files['peaks'] = report_mod.write_csv(peaks, stem + '.peaks.csv')
-        ident = report_mod.identification_table(res)
-        if ident:
-            files['identify'] = report_mod.write_csv(ident, stem + '.identify.csv')
-        # 插件算子产出的汇总表：文件名取算子给的 name，重名时加序号，不覆盖。
-        for t in report_mod.extension_tables(res):
-            key, k = t['name'], 2
-            while key in files:
-                key, k = '%s-%d' % (t['name'], k), k + 1
-            files[key] = report_mod.write_csv(
-                t['rows'], '%s.%s.csv' % (stem, key))
+        # 自动命名时把**处理身份**放进文件名：同一份数据换配方/换校准就不再互相
+        # 覆盖，而是并排留下两代产物。调用方点名了前缀就按调用方的来。
+        final_stem = stem if not auto_stem else '%s-%s' % (stem, pid[-8:])
+        base = os.path.basename(final_stem)
+        files, notes, pairs = {}, row['notes'], []
 
-        if not plot:
-            notes.append(u'按要求未出图（--no-plot）')
-        else:
-            try:
-                from . import plot_styles, plotting
-                used = plot_style or plot_styles.resolve(None)
-                # matplotlib 不是线程安全的：批处理并发时把渲染串行化
-                if render_lock is not None:
-                    with render_lock:
-                        png, pdf = plotting.render(
-                            res, stem + '.png', title=title, measure=measure,
-                            style=used)
-                else:
-                    png, pdf = plotting.render(
-                        res, stem + '.png', title=title, measure=measure,
-                        style=used)
-                files['png'], files['pdf'] = png, pdf
-                notes.append(u'出图样式：%s' % plot_styles.describe(used))
-            except ImportError as e:
-                notes.append(u'未安装 matplotlib（%s），已跳过出图；'
-                             u'数据表与报告不受影响' % e)
+        # 先全部写进本次尝试独占的暂存目录，全部成功才逐个原子改名发布，最后写
+        # 清单。算到一半失败 → 上一代产物一个字节都不动。
+        with publish.staging_dir(final_stem) as stage:
+            def add(key, suffix, writer):
+                src = os.path.join(stage, base + suffix)
+                writer(src)
+                dst = final_stem + suffix
+                files[key] = dst
+                pairs.append((src, dst))
 
-        files['report'] = write_report(path, res, recipe, files, notes, stem,
-                                       title=title)
-        row.update(status='ok', outputs=[os.path.abspath(v) for v in files.values()])
+            add('curves', '.curves.csv',
+                lambda p: report_mod.curves_csv(res, p))
+            peaks = report_mod.peaks_table(res)
+            if peaks:
+                add('peaks', '.peaks.csv',
+                    lambda p: report_mod.write_csv(peaks, p, obj=res,
+                                                   where=u'峰值表'))
+            ident = report_mod.identification_table(res)
+            if ident:
+                add('identify', '.identify.csv',
+                    lambda p: report_mod.write_csv(ident, p, obj=res,
+                                                   where=u'谱线指认表'))
+            # 插件算子产出的汇总表：文件名取算子给的 name，重名时加序号，不覆盖。
+            for t in report_mod.extension_tables(res):
+                key, k = t['name'], 2
+                while key in files:
+                    key, k = '%s-%d' % (t['name'], k), k + 1
+                add(key, '.%s.csv' % key,
+                    lambda p, rows=t['rows'], nm=t['title']:
+                    report_mod.write_csv(rows, p, obj=res, where=nm))
+
+            if not plot:
+                notes.append(u'按要求未出图（--no-plot）')
+            else:
+                try:
+                    from . import plot_styles, plotting
+                    used = plot_style or plot_styles.resolve(None)
+                    png_s = os.path.join(stage, base + '.png')
+                    pdf_s = os.path.join(stage, base + '.pdf')
+                    # matplotlib 不是线程安全的：批处理并发时把渲染串行化
+                    if render_lock is not None:
+                        with render_lock:
+                            plotting.render(res, png_s, title=title,
+                                            measure=measure, style=used)
+                    else:
+                        plotting.render(res, png_s, title=title,
+                                        measure=measure, style=used)
+                    files['png'] = final_stem + '.png'
+                    files['pdf'] = final_stem + '.pdf'
+                    pairs += [(png_s, files['png']), (pdf_s, files['pdf'])]
+                    notes.append(u'出图样式：%s' % plot_styles.describe(used))
+                except ImportError as e:
+                    notes.append(u'未安装 matplotlib（%s），已跳过出图；'
+                                 u'数据表与报告不受影响' % e)
+
+            add('report', '.report.md',
+                lambda p: write_report(path, res, recipe, files, notes,
+                                       final_stem, title=title, out_path=p))
+
+            manifest = publish.publish(
+                stage, pairs, final_stem + '.manifest.json',
+                {'processing_id': pid, 'object_id': res.id,
+                 'recipe': recipe.name,
+                 'recipe_identity': row.get('recipe_identity')})
+
+        row.update(status='ok', manifest=os.path.abspath(manifest),
+                   outputs=[os.path.abspath(v) for v in files.values()])
         return row
     except OperatorError as e:
         row.update(status='blocked', code=getattr(e, 'code', 'OPERATOR_ERROR'),
@@ -250,7 +340,8 @@ def _process_object(obj, path, recipe, registry, stem, title, plot=True,
 
 def process_one(path, recipe, registry, outdir, stem=None, plot=True,
                 measure=None, pipeline=None, render_lock=None,
-                plot_style=None, dark=None):
+                plot_style=None, dark=None, source_id=None,
+                measurement_id=None, dataset_id=None, cache_lookup=None):
     """单对象入口（兼容旧调用）：宽表时只处理第一条。
 
     需要全部谱的调用方用 `process_file`——批处理已改用它。
@@ -258,7 +349,9 @@ def process_one(path, recipe, registry, outdir, stem=None, plot=True,
     return process_file(path, recipe, registry, outdir, stem=stem, plot=plot,
                         measure=measure, pipeline=pipeline,
                         render_lock=render_lock, plot_style=plot_style,
-                        dark=dark)[0]
+                        dark=dark, source_id=source_id,
+                        measurement_id=measurement_id, dataset_id=dataset_id,
+                        cache_lookup=cache_lookup)[0]
 
 
 def _one_line(e, limit=300):

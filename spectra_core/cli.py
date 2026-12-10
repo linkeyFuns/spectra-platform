@@ -156,6 +156,7 @@ def _darks(args):
 
 def _batch(args):
     from . import darks as darks_mod
+    from . import publish
     from .batch import run_batch
     registry = Registry(plugin_dirs=getattr(args, 'plugin_dir', None))
     style, rc = _plot_style(args)
@@ -171,6 +172,11 @@ def _batch(args):
             include_darks=getattr(args, 'include_darks', False))
     except KeyError as e:
         print(json.dumps({'error': str(e)}, ensure_ascii=False, indent=1))
+        return 2
+    except publish.OutputBusy as e:
+        # 另一个写者正占着这个输出目录：立即失败并说清原因，不排队、不覆盖。
+        print(json.dumps({'error': str(e), 'code': e.code},
+                         ensure_ascii=False, indent=1))
         return 2
     print(json.dumps(result['summary'], ensure_ascii=False, indent=1))
     print(u'报告：%s' % result['files']['report'])

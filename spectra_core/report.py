@@ -36,13 +36,51 @@ def comparison_table(obj, base_measure, only_detected=False):
     return out
 
 
-def write_csv(rows, path):
+def unique_headers(names):
+    """表头唯一化：重复名一律改名（按不区分大小写判重）。
+
+    表头重复不是"看着难受"，是**读回来会静默丢列**——DictReader / pandas 按第一
+    个同名列取值，另一列的数据就此消失，而文件看上去完全正常。
+    ``X`` 与另一条曲线 ``X_sigma`` 的 σ 列同名时同样会撞，所以判重必须覆盖整张
+    表头（含 σ 列），不能只按曲线名判。
+
+    返回 (新表头, 改名记录)。
+    """
+    seen, out, renamed = set(), [], []
+    for n in names:
+        name = str(n)
+        cand, k = name, 2
+        while cand.lower() in seen:
+            cand = '%s_%d' % (name, k)
+            k += 1
+        if cand != name:
+            renamed.append({'from': name, 'to': cand})
+        seen.add(cand.lower())
+        out.append(cand)
+    return out, renamed
+
+
+def _diag_headers(obj, renamed, where):
+    if obj is None or not renamed:
+        return
+    obj.diag('CSV_HEADER_COLLISION', 'maintenance', 'csv',
+             ';'.join('%s→%s' % (r['from'], r['to']) for r in renamed)[:200],
+             u'%s 有 %d 个表头重名，已改名以免读回时静默丢列'
+             % (where, len(renamed)),
+             u'两条曲线的名字相同或互为 `X` / `X_sigma`；建议在模板里给曲线起不同名字')
+
+
+def write_csv(rows, path, obj=None, where=u'表格'):
     if not rows:
         raise ValueError('没有可导出的行')
+    keys = list(rows[0].keys())
+    head, renamed = unique_headers(keys)
+    _diag_headers(obj, renamed, where)
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
+        w = csv.writer(f)
+        w.writerow(head)
+        for r in rows:
+            w.writerow([r.get(k) for k in keys])
     return path
 
 
@@ -60,6 +98,8 @@ def curves_csv(obj, path):
     head = [u'%s/%s' % (ax.quantity or 'axis', ax.unit or '')] + names
     if has_sigma:
         head += [u'%s_sigma' % n for n in names]
+    head, renamed = unique_headers(head)
+    _diag_headers(obj, renamed, u'逐点数据表')
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f)
         w.writerow(head)

@@ -12,17 +12,18 @@
    九百九十七个照常出结果」，并且那三个能被点名。
 """
 import concurrent.futures
-import hashlib
+import functools
+import io
 import json
 import os
 import threading
 import time
 
-from . import darks
+from . import darks, publish
 from .model import sha256_file
-from .process import process_file, unique_stem
+from .process import process_file
 
-SCHEMA = 'spectra-batch/1'
+SCHEMA = 'spectra-batch/2'
 STATE_NAME = '_batch_state.json'
 RESULT_NAME = 'batch_result.json'
 REPORT_NAME = 'batch_report.md'
@@ -42,24 +43,13 @@ FATAL = {'failed'}
 
 
 def recipe_signature(recipe, registry):
-    """配方签名 = 配方名/版本 + 每步算子版本与参数。
-
-    用途有二：断点续跑判「配方有没有变」，以及同一批结果能否互相比较。
-    """
-    payload = {
-        'recipe': recipe.name, 'version': recipe.version,
-        'steps': [{'op': s['op'], 'version': registry[s['op']].version,
-                   'params': s['params']} for s in recipe.steps],
-    }
-    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+    """配方科学签名；唯一实现在 Recipe.signature。"""
+    return recipe.signature(registry)
 
 
 def _atomic_write_json(path, data):
-    tmp = path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+    """唯一临时文件 + os.replace：固定 `.tmp` 名会被并发写者互相覆盖。"""
+    return publish.atomic_write_json(path, data)
 
 
 def _load_state(path):
@@ -68,6 +58,9 @@ def _load_state(path):
     try:
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
+        # v1 只记录文件哈希与 id/version 签名，无法证明科学依赖未变；不猜测迁移。
+        if data.get('schema') != SCHEMA:
+            return {}
         return data.get('items') or {}
     except (OSError, ValueError):
         return {}
@@ -87,6 +80,17 @@ def _outputs_intact(outputs):
     return True
 
 
+def _generation_intact(done, pid):
+    """这一代是否完整：有清单就以清单为准（清单是提交点），没有才退回逐文件判据。
+
+    只看"文件还在"会把上一代被换掉一半的目录当成完成；清单对不上就重算。
+    """
+    mpath = done.get('manifest')
+    if mpath:
+        return publish.manifest_intact(mpath, pid)
+    return _outputs_intact(done.get('outputs'))
+
+
 def _snapshot_outputs(paths):
     out = []
     for p in paths:
@@ -100,15 +104,17 @@ def _write_issues(path, rows):
     """未产出清单：非 ok 全部列出（含 duplicate），按状态可筛。"""
     import csv
     bad = [r for r in rows if r['status'] != 'ok']
-    with open(path, 'w', encoding='utf-8-sig', newline='') as f:
-        w = csv.writer(f)
-        w.writerow(['path', 'column', 'status', 'code', 'message', 'object_id'])
-        for r in bad:
-            w.writerow([r['path'], r.get('label') or '', r['status'],
-                        r.get('code') or '',
-                        (r.get('message') or '').replace('\n', ' '),
-                        r.get('object_id') or ''])
-    return path
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(['path', 'column', 'status', 'code', 'message', 'object_id',
+                'processing_id'])
+    for r in bad:
+        w.writerow([r['path'], r.get('label') or '', r['status'],
+                    r.get('code') or '',
+                    (r.get('message') or '').replace('\n', ' '),
+                    r.get('object_id') or '',
+                    r.get('processing_id') or ''])
+    return publish.atomic_write_text(path, buf.getvalue(), encoding='utf-8-sig')
 
 
 def _write_report(path, ctx, rows, summary):
@@ -142,7 +148,7 @@ def _write_report(path, ctx, rows, summary):
         elif r['status'] == 'duplicate':
             note = u'与 `%s` 同内容' % (r.get('dup_of') or '')
         elif r['status'] == 'skipped':
-            note = u'产物已存在且未改动'
+            note = r.get('message') or u'处理身份未变且产物完整，未重算'
         name = os.path.basename(r['path'])
         if r.get('label'):
             name = u'%s · %s' % (name, r['label'])
@@ -161,24 +167,37 @@ def _write_report(path, ctx, rows, summary):
               u'升级重解析），后者数据本身不支持该结论（能力被禁用或缺前置）。',
               u'- `duplicate` 按内容哈希判定，与文件名无关。',
               u'- 除当前目录外，输入文件未被修改。']
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(lines) + '\n')
-    return path
+    return publish.atomic_write_text(path, '\n'.join(lines) + '\n')
+
+
+def _locked(fn):
+    """输出目录锁：同一目录同时只允许一个写者，第二个立即失败（OUTPUT_BUSY）。"""
+    @functools.wraps(fn)
+    def wrapper(paths, out, *args, **kwargs):
+        with publish.lock_dir(out):
+            return fn(paths, out, *args, **kwargs)
+    return wrapper
 
 
 def _md(text):
     return str(text).replace('|', '\\|')
 
 
+@_locked
 def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
               resume=True, measure=None, plot_style=None, dark=None,
-              include_darks=False, should_stop=None):
-    """扫描 → 去重 → 断点续跑判定 → 并发处理 → 汇总落盘。
+              include_darks=False, should_stop=None, source_id=None,
+              measurement_id=None, dataset_id=None):
+    """扫描 → 去重 → 并发处理 → 汇总落盘。
 
     should_stop：可选回调，返回 True 时**在文件边界**停止（当前文件跑完为止），
     未开始的条目标 `cancelled` 并在 `summary['stopped']` 记账。给界面用的协作式
     中止；CLI 不传，行为与以前完全一致。为什么不做成"立即停"：一个文件内部
     没有可安全中断的点，硬杀线程会留下半截产物。
+
+    断点续跑按**对象处理身份**（`processing_id`）而不是文件哈希：暗谱内容、
+    模板/规则/算子实现、合并默认值后的有效参数任何一项变化，都会得到新的
+    `processing_id`，从而只重算受影响的对象；单纯挪动文件或改绘图样式不重算。
     """
     from .registry import Registry
     registry = registry or Registry()
@@ -187,9 +206,21 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
 
     t0 = time.time()
     sig = recipe_signature(recipe, registry)
-    psig = registry.parser_signature()
     state_path = os.path.join(out, STATE_NAME)
     state = _load_state(state_path)
+    lock = threading.Lock()
+
+    def cache_lookup(pid):
+        """按处理身份取可复用记录；产物缺失或被改动则不可复用。"""
+        if not resume or not pid:
+            return None
+        with lock:
+            done = state.get(pid)
+        if not done:
+            return None
+        if done.get('status') == 'ok' and not _generation_intact(done, pid):
+            return None
+        return done
 
     # 1) 展开输入并算内容哈希（此时还谈不上「解析」，只是认字节）
     files = _ordered_files(paths)
@@ -216,48 +247,27 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
         seen[sha] = path
         entries.append({'path': path, 'status': 'pending', 'sha': sha})
 
-    # 2) 断点续跑：配方签名与解析指纹都没变时跳过
-    #    - ok：产物还在且未被改动
-    #    - unsupported：确实无解析器（补了模板 → psig 变 → 自动重试）
-    todo = []
-    for e in entries:
-        if e['status'] != 'pending':
-            continue
-        done = state.get(e['sha'])
-        reusable = (resume and done and done.get('sig') == sig
-                    and done.get('psig') == psig)
-        if reusable and done.get('status') == 'ok' and _outputs_intact(done.get('outputs')):
-            e.update(status='skipped', fidelity=done.get('fidelity'),
-                     outputs=[o['path'] if isinstance(o, dict) else o
-                              for o in done.get('outputs') or []],
-                     object_id=done.get('object_id'),
-                     labels=done.get('labels') or [],
-                     recipe_identity=done.get('recipe_identity'))
-            continue
-        if reusable and done.get('status') == 'unsupported':
-            e.update(status='skipped', fidelity='F4',
-                     object_id=done.get('object_id'),
-                     labels=done.get('labels') or [],
-                     message=done.get('message'))
-            continue
-        todo.append(e)
-
-    # 3) 处理：每个任务独立 Pipeline（ObjectStore 不共享），Registry 只读共享
+    # 2) 处理：每个任务独立 Pipeline（ObjectStore 不共享），Registry 只读共享。
+    #    续跑判定发生在导入之后（要算出 processing_id），因此这里不做文件级预筛。
+    todo = [e for e in entries if e['status'] == 'pending']
     render_lock = threading.Lock() if (plot and workers > 1) else None
-    lock = threading.Lock()
 
     def work(entry):
         pipeline = _new_pipeline(registry)
-        stem = unique_stem(entry['path'], entry['sha'], out)
-        results = process_file(entry['path'], recipe, registry, out, stem=stem,
+        # 产物名由 process_file 按**处理身份**生成：换配方/换校准得到的是另一代
+        # 产物，不再与上一代同名互相覆盖。
+        results = process_file(entry['path'], recipe, registry, out,
                                plot=plot, measure=measure, pipeline=pipeline,
                                render_lock=render_lock, plot_style=plot_style,
-                               dark=dark)
+                               dark=dark, source_id=source_id,
+                               measurement_id=measurement_id, dataset_id=dataset_id,
+                               cache_lookup=cache_lookup)
         entry['results'] = results
         # 文件级分组取"最坏"的那个谱：只要有谱没产出，这个文件就不算跑完。
         # 逐谱明细完整留在 results 里，报告与清单都按谱列出。
         statuses = [r['status'] for r in results]
-        entry['status'] = next((s for s in ('failed', 'blocked', 'unsupported', 'ok')
+        entry['status'] = next((s for s in ('failed', 'blocked', 'unsupported',
+                                            'skipped', 'ok')
                                 if s in statuses), 'failed')
         first_bad = next((r for r in results if r['status'] != 'ok'), None)
         if results:
@@ -269,21 +279,25 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
             entry['message'] = first_bad.get('message')
         entry['outputs'] = _snapshot_outputs(
             [o for r in results for o in (r.get('outputs') or [])])
-        if entry['status'] in ('ok', 'unsupported'):
+        fresh = [r for r in results if r['status'] in ('ok', 'unsupported')]
+        if fresh:
             with lock:
-                state[entry['sha']] = {
-                    'path': entry['path'], 'sig': sig, 'psig': psig,
-                    'status': entry['status'],
-                    'fidelity': entry.get('fidelity'),
-                    'object_id': entry.get('object_id'),
-                    'message': entry.get('message'),
-                    'recipe_identity': entry.get('recipe_identity'),
-                    'n_objects': len(results),
-                    'labels': [r.get('label') for r in results],
-                    'outputs': entry['outputs'],
-                }
+                for r in fresh:
+                    pid = r.get('processing_id')
+                    if not pid:
+                        continue
+                    state[pid] = {
+                        'path': entry['path'], 'status': r['status'],
+                        'fidelity': r.get('fidelity'),
+                        'object_id': r.get('object_id'),
+                        'message': r.get('message'),
+                        'recipe_identity': r.get('recipe_identity'),
+                        'label': r.get('label'),
+                        'manifest': r.get('manifest'),
+                        'outputs': _snapshot_outputs(r.get('outputs') or []),
+                    }
                 _atomic_write_json(state_path, {'schema': SCHEMA, 'sig': sig,
-                                                'psig': psig, 'items': state})
+                                                'items': state})
         return entry
 
     stopped = False
@@ -321,18 +335,16 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
     for e in entries:
         detail = e.get('results') or []
         if not detail:
-            # 断点续跑跳过时没有 results：按上次记录的列名展开，保证"谱数"
-            # 在两次运行之间一致——否则第一次 ok=3、第二次 skipped=1，
-            # 看起来像丢了两条谱。
-            labels = e.get('labels') or []
-            for lb in (labels or [None]):
-                rows.append({'path': e['path'], 'status': e['status'],
-                             'code': e.get('code'), 'message': e.get('message'),
-                             'fidelity': e.get('fidelity'), 'label': lb,
-                             'outputs': e.get('outputs') or [],
-                             'object_id': e.get('object_id'),
-                             'dup_of': e.get('dup_of'),
-                             'recipe_identity': e.get('recipe_identity')})
+            # 哈希失败 / 重复内容 / 被中止的条目没有逐谱结果：仍各占一行，
+            # 否则"输入文件数"和"逐条"对不上，报告就成了猜的。
+            rows.append({'path': e['path'], 'status': e['status'],
+                         'code': e.get('code'), 'message': e.get('message'),
+                         'fidelity': e.get('fidelity'), 'label': None,
+                         'outputs': e.get('outputs') or [],
+                         'object_id': e.get('object_id'),
+                         'dup_of': e.get('dup_of'),
+                         'processing_id': None,
+                         'recipe_identity': e.get('recipe_identity')})
             continue
         for r in detail:
             rows.append({'path': e['path'], 'status': r['status'],
@@ -340,6 +352,7 @@ def run_batch(paths, out, recipe_name, registry, workers=1, plot=True,
                          'fidelity': r.get('fidelity'), 'label': r.get('label'),
                          'outputs': r.get('outputs') or [],
                          'object_id': r.get('object_id'), 'dup_of': None,
+                         'processing_id': r.get('processing_id'),
                          'recipe_identity': r.get('recipe_identity')})
     summary = {'total': len(entries), 'unique': len(seen),
                'objects': len(rows),
