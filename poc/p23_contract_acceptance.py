@@ -211,6 +211,23 @@ def main():
     add('P3 未知包 schema → 拒收', code == 'PACKAGE_SCHEMA_UNKNOWN',
         'code=%s' % code)
 
+    # ---------- P4 CLI 导出/校验 ----------
+    import subprocess
+    cli_pkg = os.path.join(tmp, 'cli.zip')
+    r1 = subprocess.run([sys.executable, '-m', 'spectra_core.cli', 'package',
+                         'export', src, '--out', cli_pkg, '--recipe',
+                         'standard_single'],
+                        cwd=PLATFORM, capture_output=True, text=True,
+                        errors='replace', timeout=600)
+    r2 = subprocess.run([sys.executable, '-m', 'spectra_core.cli', 'package',
+                         'verify', cli_pkg], cwd=PLATFORM,
+                        capture_output=True, text=True, errors='replace',
+                        timeout=600)
+    add('P4 CLI 导出→校验通过',
+        r1.returncode == 0 and r2.returncode == 0
+        and '"intact": true' in (r2.stdout or ''),
+        'export_rc=%d verify_rc=%d' % (r1.returncode, r2.returncode))
+
     out = {'poc': 'P23 data contract',
            'all_passed': all(c['ok'] for c in CHECKS), 'checks': CHECKS}
     with open(os.path.join(HERE, 'p23_result.json'), 'w', encoding='utf-8',

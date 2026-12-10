@@ -26,7 +26,8 @@ L2 已物理校正 / L3 已预处理 / L4 已出结论，与保真度 F0–F4 �
 清单带 sha256、schema 版本、级别与元数据是否齐全；读回时逐个核对哈希、
 校验结构、拒绝未知包 schema。导出前给副本盖戳，输入对象不被修改。
 
-契约见 `docs/contract/数据契约_v1.md`，回归 `poc/p23_contract_acceptance.py`（15/15）。
+契约见 `docs/contract/数据契约_v1.md`，回归 `poc/p23_contract_acceptance.py`（16 项全通过）。
+CLI 新增 `spectra package export|verify|show`。
 
 ---
 

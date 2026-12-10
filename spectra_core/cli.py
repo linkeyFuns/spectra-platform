@@ -146,6 +146,33 @@ def _run_files(args, files, recipe, registry, style, dspec, pipeline):
     return rows
 
 
+def _package(args):
+    """可迁移数据包：导出 / 校验 / 查看。"""
+    from . import package as pkg_mod
+    if args.action == 'export':
+        reg = Registry()
+        p = Pipeline(registry=reg)
+        objs = []
+        for path in _collect(args.paths):
+            objs.extend(p.import_paths(path))
+        if args.recipe:
+            recipe = reg.recipe(args.recipe)
+            objs = [recipe.run(o, reg, {}) for o in objs]
+        man = pkg_mod.export_package(objs, args.out)
+        print(json.dumps({'package_id': man['package_id'],
+                          'objects': len(man['objects']), 'out': args.out},
+                         ensure_ascii=False, indent=1))
+        return 0
+    if args.action == 'verify':
+        ok = pkg_mod.package_intact(args.path)
+        print(json.dumps({'path': args.path, 'intact': ok},
+                         ensure_ascii=False, indent=1))
+        return 0 if ok else 1
+    print(json.dumps(pkg_mod.read_manifest(args.path), ensure_ascii=False,
+                     indent=1))
+    return 0
+
+
 def _darks(args):
     """预检：谁有暗谱、谁没有、用的是哪条规则。"""
     from . import darks as darks_mod
@@ -594,6 +621,18 @@ def main(argv=None):
     irb.add_argument('--annotations', default=None)
     irb.add_argument('--verbose', action='store_true')
 
+    pkg = sub.add_parser('package', help=u'可迁移数据包：导出 / 校验 / 查看')
+    psub = pkg.add_subparsers(dest='action', required=True)
+    pe = psub.add_parser('export', help=u'导入文件（可选跑配方）并导出数据包')
+    pe.add_argument('paths', nargs='+')
+    pe.add_argument('--out', required=True, help=u'数据包路径（.zip）')
+    pe.add_argument('--recipe', default=None,
+                    help=u'导出前先跑配方（不给就导出导入后的对象）')
+    pv = psub.add_parser('verify', help=u'校验数据包完整性（哈希/结构/schema）')
+    pv.add_argument('path')
+    psh = psub.add_parser('show', help=u'列出包内对象（级别/元数据/哈希）')
+    psh.add_argument('path')
+
     fd = sub.add_parser('find', help=u'结构化检索；结果可写成批处理清单')
     fd.add_argument('--db', default=DEFAULT_DB)
     fd.add_argument('--fidelity', default=None, help=u'F0,F1…')
@@ -670,6 +709,8 @@ def main(argv=None):
     tr.add_argument('--quiet', action='store_true')
 
     args = ap.parse_args(argv)
+    if args.cmd == 'package':
+        return _package(args)
     if args.cmd == 'trend':
         return _trend(args)
     if args.cmd == 'index':

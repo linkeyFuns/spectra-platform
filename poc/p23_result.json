@@ -76,6 +76,11 @@
    "check": "P3 未知包 schema → 拒收",
    "ok": true,
    "detail": "code=PACKAGE_SCHEMA_UNKNOWN"
+  },
+  {
+   "check": "P4 CLI 导出→校验通过",
+   "ok": true,
+   "detail": "export_rc=0 verify_rc=0"
   }
  ]
 }
