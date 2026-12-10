@@ -168,6 +168,23 @@ def _package(args):
         print(json.dumps({'path': args.path, 'intact': ok},
                          ensure_ascii=False, indent=1))
         return 0 if ok else 1
+    if args.action == 'import':
+        try:
+            objs = pkg_mod.import_package(args.path)
+        except pkg_mod.PackageError as e:
+            print(json.dumps({'error': str(e), 'code': e.code},
+                             ensure_ascii=False, indent=1))
+            return 2
+        from . import levels as _levels
+        print(json.dumps([{
+            'id': o.id,
+            'level': _levels.processing_level(o)['level'],
+            'measurement_id': (o.extensions.get('identity') or {})
+            .get('fields', {}).get('measurement_id'),
+            'axis_points': len(o.axes[0].values) if o.axes else 0,
+            'measures': [m.name for m in o.measures],
+        } for o in objs], ensure_ascii=False, indent=1))
+        return 0
     print(json.dumps(pkg_mod.read_manifest(args.path), ensure_ascii=False,
                      indent=1))
     return 0
@@ -632,6 +649,8 @@ def main(argv=None):
     pv.add_argument('path')
     psh = psub.add_parser('show', help=u'列出包内对象（级别/元数据/哈希）')
     psh.add_argument('path')
+    pim = psub.add_parser('import', help=u'读回对象并打印摘要（校验不过就拒绝）')
+    pim.add_argument('path')
 
     fd = sub.add_parser('find', help=u'结构化检索；结果可写成批处理清单')
     fd.add_argument('--db', default=DEFAULT_DB)

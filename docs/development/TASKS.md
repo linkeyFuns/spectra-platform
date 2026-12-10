@@ -27,7 +27,7 @@
 | P2-02 | 对象 Schema 校验与重建 | 高 | P1-00 | VERIFIED | `spectra_core/schema.py`；未知核心 schema 拒绝、σ 长度与类型校验、扩展版本核对；p23 S1–S5（p23 共 16 项） |
 | P2-03 | 处理级别 L0–L4（由证据推导） | 高 | P2-02 | VERIFIED | `spectra_core/levels.py`；导入与算子结束时盖戳，声明更高级别不算数；p23 L1–L5 |
 | P2-04 | 元数据标准 `spectra-metadata/1` | 高 | P2-02 | VERIFIED | `spectra_core/metadata.py`；只报告缺失、不编造；报告页写出级别与缺失项；p23 M1–M2 |
-| P2-05 | 可迁移数据包 `spectra-package/1` | 高 | P2-02 | VERIFIED | `spectra_core/package.py` + CLI `spectra package export/verify/show`；清单为提交点、逐对象哈希校验、拒绝未知 schema 与篡改；p23 P1–P4、p21 W8 |
+| P2-05 | 可迁移数据包 `spectra-package/1` | 高 | P2-02 | VERIFIED | `spectra_core/package.py` + CLI `spectra package export/verify/show/import`；清单为提交点、逐对象哈希校验、拒绝未知 schema 与篡改；p23 P1–P5、p21 W8；p23 C1 覆盖**所有可运行配方**（18 项） |
 
 ## Phase 1 验收门槛对照
 

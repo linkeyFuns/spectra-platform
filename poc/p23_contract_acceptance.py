@@ -211,6 +211,36 @@ def main():
     add('P3 未知包 schema → 拒收', code == 'PACKAGE_SCHEMA_UNKNOWN',
         'code=%s' % code)
 
+    # ---------- C1 所有可运行配方的输出：合规且可打包往返 ----------
+    # 契约的价值在于"平台自己产出的对象都合规"——只测一个对象等于没测。
+    # 需要伴随暗谱的配方在这份夹具上按设计拒绝（NO_DARK），记为跳过而不是失败。
+    bad, ran = [], 0
+    for rec in sorted(reg.recipes, key=lambda r: r.name):
+        o = Pipeline(registry=reg).import_paths(src)[0]
+        try:
+            out = rec.run(o, reg, {})
+        except Exception as e:                              # noqa: BLE001
+            if getattr(e, 'code', '') == 'NO_DARK':
+                continue
+            bad.append((rec.name, repr(e)[:80]))
+            continue
+        ran += 1
+        rep_c = schema.validate(out)
+        if not rep_c['ok']:
+            bad.append((rec.name, [x['code'] for x in rep_c['errors']][:3]))
+            continue
+        z = os.path.join(tmp, rec.name + '.zip')
+        try:
+            package.export_package([out], z)
+            back_c = package.import_package(z)[0]
+        except Exception as e:                              # noqa: BLE001
+            bad.append((rec.name, repr(e)[:80]))
+            continue
+        if semantic_sha256(back_c) != semantic_sha256(out):
+            bad.append((rec.name, u'往返后语义哈希变了'))
+    add('C1 所有可运行配方的输出：合规且可打包往返',
+        ran >= 5 and not bad, 'ran=%d 违规=%s' % (ran, bad[:3]))
+
     # ---------- P4 CLI 导出/校验 ----------
     import subprocess
     cli_pkg = os.path.join(tmp, 'cli.zip')
@@ -227,6 +257,23 @@ def main():
         r1.returncode == 0 and r2.returncode == 0
         and '"intact": true' in (r2.stdout or ''),
         'export_rc=%d verify_rc=%d' % (r1.returncode, r2.returncode))
+
+    # ---------- P5 CLI 读回 ----------
+    r3 = subprocess.run([sys.executable, '-m', 'spectra_core.cli', 'package',
+                         'import', cli_pkg], cwd=PLATFORM,
+                        capture_output=True, text=True, errors='replace',
+                        timeout=600)
+    # 导出时跑过配方，对象是派生对象：只核对读回成功且摘要里有级别与测量身份。
+    ok_imp = (r3.returncode == 0 and '"level"' in (r3.stdout or '')
+              and 'measurement_id' in (r3.stdout or ''))
+    r4 = subprocess.run([sys.executable, '-m', 'spectra_core.cli', 'package',
+                         'import', tampered], cwd=PLATFORM,
+                        capture_output=True, text=True, errors='replace',
+                        timeout=600)
+    add('P5 CLI 读回正常；被篡改的包读回被拒（退出码 2）',
+        ok_imp and r4.returncode == 2
+        and 'OBJECT_TAMPERED' in (r4.stdout or ''),
+        'import_rc=%d tampered_rc=%d' % (r3.returncode, r4.returncode))
 
     out = {'poc': 'P23 data contract',
            'all_passed': all(c['ok'] for c in CHECKS), 'checks': CHECKS}

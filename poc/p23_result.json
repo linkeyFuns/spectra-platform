@@ -78,9 +78,19 @@
    "detail": "code=PACKAGE_SCHEMA_UNKNOWN"
   },
   {
+   "check": "C1 所有可运行配方的输出：合规且可打包往返",
+   "ok": true,
+   "detail": "ran=6 违规=[]"
+  },
+  {
    "check": "P4 CLI 导出→校验通过",
    "ok": true,
    "detail": "export_rc=0 verify_rc=0"
+  },
+  {
+   "check": "P5 CLI 读回正常；被篡改的包读回被拒（退出码 2）",
+   "ok": true,
+   "detail": "import_rc=0 tampered_rc=2"
   }
  ]
 }
