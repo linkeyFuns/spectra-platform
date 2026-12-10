@@ -13,8 +13,8 @@
 | P0-02 | 审计/路线/任务/决策/验证五份文档 | 高 | P0-01 | VERIFIED | `docs/development/*.md` |
 | P0-03 | 实跑基线（selftest + 全部 poc） | 高 | — | VERIFIED | `out/phase0/`、`docs/development/VALIDATION.md` |
 | P1-00 | 冻结身份/指纹/σ/发布兼容规范 | 高 | P0-01 | VERIFIED | `docs/development/DECISIONS.md` |
-| P1-01 | 统一处理指纹与缓存失效 | 高 | P1-00 | VERIFIED | `poc/p20_cache_acceptance.py`（9/9）、`poc/p2_batch_acceptance.py`（14/14） |
-| P1-02 | 稳定对象身份与版本关系 | 高 | P1-00 | VERIFIED | `poc/p19_identity_acceptance.py`（7/7） |
+| P1-01 | 统一处理指纹与缓存失效 | 高 | P1-00 | VERIFIED | `poc/p20_cache_acceptance.py`（10/10，含无关模板反例）、`poc/p2_batch_acceptance.py`（14/14） |
+| P1-02 | 稳定对象身份与版本关系 | 高 | P1-00 | VERIFIED | `poc/p19_identity_acceptance.py`（8/8，含相同语义跨文件） |
 | P1-03 | 低计数/零计数与 σ 传播 | 高 | P1-00 | VERIFIED | `poc/p3_uncertainty_acceptance.py`（18 项，6 项 SKIP；含全零 σ 列）、`poc/p15`、`poc/p10` |
 | P1-04 | 输出唯一性与原子发布 | 高 | P1-00 | VERIFIED | `poc/p18_publish_acceptance.py`（13/13，含发布窗口中途失败与并发写） |
 | P1-05 | 真实数据判据（A4/B1/B2/C1/C2/D1、p4、p15 E 组、s1/s2b/s4） | 高 | 用户提供快照 | **BLOCKED** | 本机无快照；跳过项一律不计通过 |

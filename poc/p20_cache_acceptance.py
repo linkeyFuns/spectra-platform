@@ -154,6 +154,30 @@ def main():
         'skipped=%d ok=%d（样式不混入科学指纹；需要重画时用 --no-resume）' % (
             r_style['summary']['skipped'], r_style['summary']['ok']))
 
+    # ---------- G3 无关模板变化不改变处理身份（指纹只含实际依赖） ----------
+    reg_u = Registry()
+    obj_u1 = Pipeline(registry=reg_u).import_paths(src)[0]
+    pid_u1 = reg_u.recipe('standard_single').processing_id(obj_u1, reg_u, {})
+    # 加一个与本文件毫不相干的模板：不能因为注册表里多了东西就全量重算
+    reg_u.templates.append({'name': 'p20_unrelated', 'version': '1',
+                            'priority': 1,
+                            'detect': {'header_contains': ['p20_unrelated_col']},
+                            'columns': {}, 'capabilities': []})
+    obj_u2 = Pipeline(registry=reg_u).import_paths(src)[0]
+    pid_u2 = reg_u.recipe('standard_single').processing_id(obj_u2, reg_u, {})
+    # 对照：改**被选中**的模板内容必须改变处理身份，否则上面那条判据是空的
+    reg_c = Registry()
+    # 对照：模板内容必须真的进指纹——把**全部**模板都改一笔（必然包含被选中的
+    # 那一个），处理身份必须变。只改 native_spectrum 不够：不同文件可能命中别的
+    # 模板，那样对照就是空的。
+    for t in reg_c.templates:
+        t['p20_probe_note'] = 'changed'
+    obj_c = Pipeline(registry=reg_c).import_paths(src)[0]
+    pid_c = reg_c.recipe('standard_single').processing_id(obj_c, reg_c, {})
+    add('G3 无关模板变化不改处理身份；模板内容变化必须改',
+        pid_u1 == pid_u2 and pid_c != pid_u1,
+        '无关=%s/%s 模板改后=%s' % (pid_u1[:12], pid_u2[:12], pid_c[:12]))
+
     # ---------- 语义哈希进处理身份 ----------
     add('E1 处理身份由测量身份 + 语义 + 导入/配方签名共同决定',
         bool(identity_fields(obj).get('semantic_sha256'))

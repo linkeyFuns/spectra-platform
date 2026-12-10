@@ -127,6 +127,32 @@ def main():
         len({s_plain, s_unit, s_sigma}) == 3,
         'plain=%s unit=%s sigma=%s' % (s_plain[:8], s_unit[:8], s_sigma[:8]))
 
+    # ---------- I8 相同语义跨文件：语义摘要相同、原始身份不同 ----------
+    # 同一份数据、只差行尾（LF / CRLF）：字节不同但语义相同。两个对象都必须各自
+    # 登记——语义相同不等于同一次测量事件，平台不得据此合并。
+    body = ['wavelength_nm,cps,total_counts']
+    for i in range(60):
+        x = 400.0 + i * 0.5
+        body.append('%.4f,%.6f,%d' % (x, 300.0 + i, 300 + i))
+    c1 = os.path.join(tmp, 'sem_lf.csv')
+    c2 = os.path.join(tmp, 'sem_crlf.csv')
+    with open(c1, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(body) + '\n')
+    with open(c2, 'w', encoding='utf-8', newline='\r\n') as f:
+        f.write('\r\n'.join(body) + '\r\n')
+    p5 = Pipeline(registry=reg)
+    o_c1 = p5.import_paths(c1)[0]
+    o_c2 = p5.import_paths(c2)[0]
+    f_c1, f_c2 = identity_fields(o_c1), identity_fields(o_c2)
+    add('I8 相同语义跨文件：语义摘要相同、原始身份不同、不合并',
+        f_c1.get('semantic_sha256') == f_c2.get('semantic_sha256')
+        and f_c1.get('raw_hash') != f_c2.get('raw_hash')
+        and f_c1.get('measurement_id') != f_c2.get('measurement_id')
+        and o_c1.id != o_c2.id,
+        'semantic=%s raw=%s/%s' % (str(f_c1.get('semantic_sha256'))[:10],
+                                   str(f_c1.get('raw_hash'))[:8],
+                                   str(f_c2.get('raw_hash'))[:8]))
+
     # ---------- I6 派生对象记住父处理身份 ----------
     derived = recipe.run(o1, reg, {})
     fd = identity_fields(derived)
