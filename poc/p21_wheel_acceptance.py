@@ -185,6 +185,17 @@ def main():
     add('W6 参考谱线配方可用（reference/ 随包分发）',
         r.returncode == 0 and hit, 'rc=%d identify=%s' % (r.returncode, ident[:1]))
 
+    # ---------- W8 数据契约模块随包可用（CLI 数据包往返） ----------
+    pkg_zip = os.path.join(run_dir, 'pkg.zip')
+    r_exp = run([py, '-m', 'spectra_core.cli', 'package', 'export', sample,
+                 '--out', pkg_zip, '--recipe', 'standard_single'], cwd=run_dir)
+    r_ver = run([py, '-m', 'spectra_core.cli', 'package', 'verify', pkg_zip],
+                cwd=run_dir)
+    add('W8 数据契约随包可用（CLI 数据包导出→校验）',
+        r_exp.returncode == 0 and r_ver.returncode == 0
+        and '"intact": true' in (r_ver.stdout or ''),
+        'export_rc=%d verify_rc=%d' % (r_exp.returncode, r_ver.returncode))
+
     # ---------- W7 界面静态资源 ----------
     code = (
         'import os;'

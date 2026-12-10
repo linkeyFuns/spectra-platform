@@ -20,14 +20,14 @@
 | P1-05a | 真实数据判据（A4/B1/B2/C1/C2、p4、p15 E 组、s1、s2b） | 高 | 现场快照 | VERIFIED | 本机快照 `现场验证_SR430快照`（在采集系统仓库下，用 `SPECTRA_REALDATA` 指过去）；结果见 `VALIDATION.md` §5 |
 | P1-05b | 依赖对照工作簿的判据（p3 D1、s4、p9 G 组、p10 F 组） | 高 | 两份工作簿 | **BLOCKED** | `_tmp_peak/新旧Al靶光谱对比1_原始备份_20261112.xlsx` 与 `_work_realdata/in/波长测定数据汇总.xlsx` 全盘不存在；换文件等于换判据，保持 SKIP |
 | P1-06 | 版本号提升到 0.22.0 | 中 | — | VERIFIED | `VERSION` / `pyproject.toml` / README 已同步为 0.22.0；p17 D3 随之断言 0.22.0（17/17）。**未发布 Release、未推送** |
-| P1-07 | 普通 wheel 打包与隔离环境安装 | 高 | Phase 2 门槛 | VERIFIED | 数据目录成为包 + package-data；`poc/p21_wheel_acceptance.py` 在隔离 venv 实跑 7/7（注册表/插件/全链路/清单/参考谱线/界面静态资源） |
+| P1-07 | 普通 wheel 打包与隔离环境安装 | 高 | Phase 2 门槛 | VERIFIED | 数据目录成为包 + package-data；`poc/p21_wheel_acceptance.py` 在隔离 venv 实跑 8/8（含数据契约 CLI 往返） |
 | P1-08 | 输出指纹与陈旧提示（配置变化不重算，但必须明说） | 中 | P1-01 | VERIFIED | `poc/p20_cache_acceptance.py` G2/G4（11/11）；清单与状态都记 `output_signature` |
 | P1-09 | 配置变化时自动重画（不重算科学） | 中 | Phase 2 | PENDING | 当前只能靠 `--no-resume` 重跑；自动重画需要能持久化处理结果 |
 | P2-01 | 外部数字孪生导出口径（ArSpecTwin 薄适配的平台侧） | 高 | P1-07 | VERIFIED | `spectra_core/integration.py` + `poc/p22_twin_export_acceptance.py`（9/9）；契约与对方侧建议见 `docs/development/ARSPECTWIN_INTEGRATION.md`。**ArSpecTwin 仓库未改** |
-| P2-02 | 对象 Schema 校验与重建 | 高 | P1-00 | VERIFIED | `spectra_core/schema.py`；未知核心 schema 拒绝、σ 长度与类型校验、扩展版本核对；p23 S1–S5 |
+| P2-02 | 对象 Schema 校验与重建 | 高 | P1-00 | VERIFIED | `spectra_core/schema.py`；未知核心 schema 拒绝、σ 长度与类型校验、扩展版本核对；p23 S1–S5（p23 共 16 项） |
 | P2-03 | 处理级别 L0–L4（由证据推导） | 高 | P2-02 | VERIFIED | `spectra_core/levels.py`；导入与算子结束时盖戳，声明更高级别不算数；p23 L1–L5 |
 | P2-04 | 元数据标准 `spectra-metadata/1` | 高 | P2-02 | VERIFIED | `spectra_core/metadata.py`；只报告缺失、不编造；报告页写出级别与缺失项；p23 M1–M2 |
-| P2-05 | 可迁移数据包 `spectra-package/1` | 高 | P2-02 | VERIFIED | `spectra_core/package.py`；清单为提交点、逐对象哈希校验、拒绝未知 schema 与篡改；p23 P1–P3 |
+| P2-05 | 可迁移数据包 `spectra-package/1` | 高 | P2-02 | VERIFIED | `spectra_core/package.py` + CLI `spectra package export/verify/show`；清单为提交点、逐对象哈希校验、拒绝未知 schema 与篡改；p23 P1–P4、p21 W8 |
 
 ## Phase 1 验收门槛对照
 
