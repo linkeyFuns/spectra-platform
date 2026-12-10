@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "spectra-platform"
 # 与 VERSION 首行保持一致；CI 有一项检查专门比对两者
-version = "0.22.0"
+version = "0.23.0"
 description = "仪器无关的光谱后处理平台：导入 → 配方处理 → 数据表 / 图 / 一页报告"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -8,7 +8,12 @@
 
 ---
 
-## [未发版] 索引投影带上契约列 - 2026-12-10
+## [0.23.0] - 2026-12-10
+
+Phase 2：打包与资源加载 + 统一数据契约。已发布 Release（tag `v0.23.0`）。
+契约见 `docs/contract/数据契约_v1.md`，验收见 `docs/development/TASKS.md` 的 Phase 2 验收对照。
+
+### 索引投影带上契约列
 
 契约字段要能**检索**才有用：`objects` 表新增 `measurement_id` /
 `measurement_confidence` / `dataset_id` / `processing_id` / `semantic_sha256` /
@@ -24,7 +29,7 @@ p21 新增 W9：隔离环境里建索引后按处理级别检索（L1 命中、L
 
 ---
 
-## [未发版] 命名规则的平台侧接缝：逐文件测量身份 - 2026-12-10
+### 命名规则的平台侧接缝：逐文件测量身份
 
 **批处理不再允许"一个 ID 给多个文件"。** 此前 `run_batch(measurement_id=...)` 会把同一个
 测量身份传给批里每个文件——等于宣称它们是同一次测量，身份一旦错了，后面所有去重与
@@ -42,7 +47,7 @@ p21 新增 W9：隔离环境里建索引后按处理级别检索（L1 命中、L
 
 ---
 
-## [未发版] 统一数据契约：Schema 校验、处理级别、元数据标准、数据包 - 2026-12-10
+### 统一数据契约：Schema 校验、处理级别、元数据标准、数据包
 
 **对象可校验、可重建。** 新增 `spectra_core/schema.py`：`validate()` 只报告不修改，
 `from_dict()` 按 `spectra-object/1` 重建；未知核心 schema 直接拒绝（不做静默迁移），
@@ -66,7 +71,7 @@ CLI 新增 `spectra package export|verify|show|import`；p23 的 C1 对**每个�
 
 ---
 
-## [未发版] 给外部数字孪生的导出口径 - 2026-12-10
+### 给外部数字孪生的导出口径
 
 **新增 `spectra_core/integration.py`**：把"给外部系统的换算与拒绝条件"集中成一处，
 输出单位显式、未知即留空的载荷（纯 dict，可 JSON 化）：
@@ -86,7 +91,7 @@ CLI 新增 `spectra package export|verify|show|import`；p23 的 C1 对**每个�
 
 ---
 
-## [未发版] 普通 wheel 可在隔离环境安装 - 2026-12-10
+### 普通 wheel 可在隔离环境安装
 
 **数据目录随包分发。** `templates/ rules/ recipes/ reference/ plot_styles/ plugins/` 现在都是包
 （各带 `__init__.py`），`pyproject.toml` 的 `package-data` 带上 `*.json / *.html / *.css / *.js / *.ico`。
