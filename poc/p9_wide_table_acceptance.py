@@ -396,8 +396,11 @@ if bad:
         print('  FAIL %s  %s' % (c['name'], c['detail']))
 
 import json                                                        # noqa: E402
+sys.path.insert(0, HERE)
+from _evidence import sanitize                                       # noqa: E402
 with open(os.path.join(HERE, 'p9_result.json'), 'w', encoding='utf-8', newline='\n') as f:
-    json.dump({'checks': CHECKS, 'all_passed': not bad, 'skipped': n_skip}, f,
+    json.dump(sanitize({'checks': CHECKS, 'all_passed': not bad,
+                        'skipped': n_skip}, [TMP]), f,
               ensure_ascii=False, indent=1)
 print('结果：%s' % os.path.join(HERE, 'p9_result.json'))
 shutil.rmtree(TMP, ignore_errors=True)

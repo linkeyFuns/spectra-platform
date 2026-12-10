@@ -137,18 +137,18 @@
   "failed": 0
  },
  "inputs": {
-  "native": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\raw\\native.csv",
-  "native_tsv": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\raw\\native_tab.tsv",
-  "two_col": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\ext_two_col.csv",
-  "tsv": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\ext_tab.tsv",
-  "noheader": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\ext_noheader.dat",
-  "mismatch": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\sub\\header_mismatch.csv",
-  "empty": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\empty.csv",
-  "binary": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\garbage.bin",
-  "text": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\readme.txt",
-  "variant": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\vendor_v2.csv",
-  "copy": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\in\\sub\\native_copy.csv",
+  "native": "<REPO>\\poc\\_p2\\in\\raw\\native.csv",
+  "native_tsv": "<REPO>\\poc\\_p2\\in\\raw\\native_tab.tsv",
+  "two_col": "<REPO>\\poc\\_p2\\in\\ext_two_col.csv",
+  "tsv": "<REPO>\\poc\\_p2\\in\\ext_tab.tsv",
+  "noheader": "<REPO>\\poc\\_p2\\in\\ext_noheader.dat",
+  "mismatch": "<REPO>\\poc\\_p2\\in\\sub\\header_mismatch.csv",
+  "empty": "<REPO>\\poc\\_p2\\in\\empty.csv",
+  "binary": "<REPO>\\poc\\_p2\\in\\garbage.bin",
+  "text": "<REPO>\\poc\\_p2\\in\\readme.txt",
+  "variant": "<REPO>\\poc\\_p2\\in\\vendor_v2.csv",
+  "copy": "<REPO>\\poc\\_p2\\in\\sub\\native_copy.csv",
   "real": null
  },
- "artifact_dir": "D:\\Dev\\Projects\\spectra-platform\\poc\\_p2\\out_seq"
+ "artifact_dir": "<PATH>"
 }

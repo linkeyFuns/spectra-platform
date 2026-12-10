@@ -192,7 +192,7 @@
    "name": "G1 真实表未找到（跳过）",
    "ok": null,
    "skip": true,
-   "detail": "D:\\Dev\\Projects\\spectra-platform\\_work_realdata\\in\\波长测定数据汇总.xlsx"
+   "detail": "<REPO>\\_work_realdata\\in\\波长测定数据汇总.xlsx"
   }
  ],
  "all_passed": true,

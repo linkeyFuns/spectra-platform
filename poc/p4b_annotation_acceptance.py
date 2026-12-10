@@ -25,6 +25,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from _evidence import sanitize                                       # noqa: E402
 PLATFORM = os.path.dirname(HERE)
 ROOT = os.path.dirname(PLATFORM)
 sys.path.insert(0, PLATFORM)
@@ -288,7 +290,8 @@ def main():
     n_ok = sum(1 for c in CHECKS if c['ok'])
     out = os.path.join(HERE, 'p4b_result.json')
     with open(out, 'w', encoding='utf-8') as f:
-        json.dump({'checks': CHECKS, 'passed': n_ok, 'total': len(CHECKS)},
+        json.dump(sanitize({'checks': CHECKS, 'passed': n_ok,
+                            'total': len(CHECKS)}, [tmp]),
                   f, ensure_ascii=False, indent=1)
     print('-' * 64)
     print('all_passed = %s  (%d 项)' % (n_ok == len(CHECKS), len(CHECKS)))

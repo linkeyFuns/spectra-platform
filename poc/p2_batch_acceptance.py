@@ -28,6 +28,8 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from _evidence import sanitize                                       # noqa: E402
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
@@ -321,7 +323,7 @@ def main():
            'inputs': {os.path.basename(k): v for k, v in files.items()},
            'artifact_dir': out1}
     with open(os.path.join(HERE, 'p2_result.json'), 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+        json.dump(sanitize(out, [out1]), f, ensure_ascii=False, indent=1)
     print('-' * 46)
     print('all_passed = %s  (%d 项)' % (out['all_passed'], len(CHECKS)))
     return 0 if out['all_passed'] else 1

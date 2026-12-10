@@ -46,17 +46,17 @@
   {
    "name": "C2 快捷方式写读一致（目标/参数/工作目录）",
    "ok": true,
-   "detail": "{'path': 'C:\\\\Windows\\\\System32\\\\notepad.exe', 'args': '-m spectra_ui --app --tray --root \"D:\\\\data\"', 'workdir': '<TEMP>\\\\p17_idhqoxso'}"
+   "detail": "{'path': 'C:\\\\Windows\\\\System32\\\\notepad.exe', 'args': '-m spectra_ui --app --tray --root \"D:\\\\data\"', 'workdir': 'C:\\\\Users\\\\15418\\\\AppData\\\\Local\\\\Temp\\\\p17_n3hou0ac'}"
   },
   {
    "name": "C3 中文文件名与中文描述",
    "ok": true,
-   "detail": "1982 bytes"
+   "detail": "1971 bytes"
   },
   {
    "name": "C4 桌面与开始菜单路径取自系统",
    "ok": true,
-   "detail": "<HOME>\\OneDrive\\Desktop | <HOME>\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs"
+   "detail": "<HOME>\\Desktop | <HOME>\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs"
   },
   {
    "name": "C5 装到临时目录：文件齐 + 生成卸载入口 + 安装记录",

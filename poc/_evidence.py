@@ -10,11 +10,18 @@
 import os
 import tempfile
 
+#: 仓库根目录（本文件在 poc/ 下）。结果里的仓库路径同样是本机布局，一并脱敏。
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+#: 仓库的上一级（工作区）：验收脚本会引用仓库外的对照数据路径，同样是本机布局。
+WORKSPACE = os.path.dirname(REPO)
+
 
 def _pairs(extra_paths=()):
     subs = []
     for path, token in ((tempfile.gettempdir(), '<TMP>'),
-                        (os.path.expanduser('~'), '<HOME>')):
+                        (os.path.expanduser('~'), '<HOME>'),
+                        (REPO, '<REPO>'),
+                        (WORKSPACE, '<WORKSPACE>')):
         if path:
             subs.append((path, token))
             subs.append((path.replace('\\', '/'), token))
