@@ -1,0 +1,35 @@
+# 任务台账（Phase 0 + Phase 1）
+
+状态口径：
+
+- `VERIFIED` —— 本轮**实际跑过**对应回归且全部通过；
+- `IMPLEMENTED` —— 代码已写完，但**没有**可证伪的回归或回归未跑；
+- `BLOCKED` —— 缺外部数据/授权，无法验证（**跳过 ≠ 通过**）；
+- `PENDING` —— 未开始。
+
+| 编号 | 任务 | 优先级 | 依赖 | 状态 | 证据 |
+| --- | --- | --- | --- | --- | --- |
+| P0-01 | 现状审计（四类缺陷 + 工程边界） | 高 | — | VERIFIED | `docs/development/AUDIT.md` |
+| P0-02 | 审计/路线/任务/决策/验证五份文档 | 高 | P0-01 | VERIFIED | `docs/development/*.md` |
+| P0-03 | 实跑基线（selftest + 全部 poc） | 高 | — | VERIFIED | `out/phase0/`、`docs/development/VALIDATION.md` |
+| P1-00 | 冻结身份/指纹/σ/发布兼容规范 | 高 | P0-01 | VERIFIED | `docs/development/DECISIONS.md` |
+| P1-01 | 统一处理指纹与缓存失效 | 高 | P1-00 | VERIFIED | `poc/p20_cache_acceptance.py`（9/9）、`poc/p2_batch_acceptance.py`（14/14） |
+| P1-02 | 稳定对象身份与版本关系 | 高 | P1-00 | VERIFIED | `poc/p19_identity_acceptance.py`（7/7） |
+| P1-03 | 低计数/零计数与 σ 传播 | 高 | P1-00 | VERIFIED | `poc/p3_uncertainty_acceptance.py`（17 项，6 项 SKIP）、`poc/p15`、`poc/p10` |
+| P1-04 | 输出唯一性与原子发布 | 高 | P1-00 | VERIFIED | `poc/p18_publish_acceptance.py`（11/11） |
+| P1-05 | 真实数据判据（A4/B1/B2/C1/C2/D1、p4、p15 E 组、s1/s2b/s4） | 高 | 用户提供快照 | **BLOCKED** | 本机无快照；跳过项一律不计通过 |
+| P1-06 | 版本号提升到 0.22.0 | 中 | 用户发布决定 | PENDING | 涉及 `VERSION`、`pyproject.toml` 与 `poc/p17` 里写死的版本字面量 |
+| P1-07 | 普通 wheel 打包与隔离环境安装 | 中 | Phase 2 门槛 | PENDING | `pyproject.toml` 只收包不收数据目录；本轮未构建 wheel（`env/` 无 setuptools，安装构建后端未获授权） |
+| P1-08 | 输出指纹（绘图/报告配置变化时重画但不重算） | 中 | Phase 2 | PENDING | 当前行为：样式变化不触发重算，也不会重画旧图（见 p20 G2） |
+
+## Phase 1 验收门槛对照
+
+| 门槛 | 结论 |
+| --- | --- |
+| 四类缺陷均有可证伪回归 | 满足（p20 / p19 / p3-Z 组 / p18） |
+| 现有可执行测试无新增失败，跳过项单独列出 | 满足（见 `VALIDATION.md`） |
+| 缓存只在科学依赖未变且产物完整时跳过 | 满足（p20 正反例 + p18 B2/B3） |
+| 原始数据不被修改；不同结果不覆盖；失败不留有效半成品 | 满足（p18 A2/C3/E1、p2 B12） |
+| σ 来源、缺失/删失与可用性语义明确 | 满足（p3 Z1–Z7） |
+| 旧数据/旧配方/旧产物有兼容说明 | 满足（`DECISIONS.md` D6/D8） |
+| 真实仪器与物理层面验证 | **未满足**：缺真实数据，保持未验证 |
