@@ -130,7 +130,7 @@
   {
    "name": "C6 不出图时不产生 png",
    "ok": true,
-   "detail": "['f.curves.csv', 'f.peaks.csv', 'f.report.md']"
+   "detail": "['f.curves.csv', 'f.manifest.json', 'f.peaks.csv', 'f.report.md']"
   }
  ],
  "builtin_styles": [

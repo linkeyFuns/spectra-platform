@@ -61,7 +61,7 @@
   {
    "name": "C3 /api/open manual 指向手册文件",
    "ok": true,
-   "detail": "HTTP 200 <REPO>\\docs\\快速上手.md",
+   "detail": "HTTP 200 D:\\Dev\\Projects\\spectra-platform\\docs\\快速上手.md",
    "record_only": true
   },
   {

@@ -1,6 +1,7 @@
 {
  "poc": "P3 uncertainty semantics",
  "all_passed": true,
+ "skipped": 6,
  "checks": [
   {
    "check": "A1 整数计数判为 poisson 且 σ=√N",
@@ -19,28 +20,89 @@
   },
   {
    "check": "A4 原生 σ 不被重建覆盖",
-   "ok": true,
-   "detail": "origin=native unchanged=True"
+   "ok": null,
+   "skip": true,
+   "detail": "真实数据快照未提供"
   },
   {
    "check": "B1 真实文件 σ 与 cps/√N 逐点一致",
-   "ok": true,
-   "detail": "files=4 max_rel_err=0.00e+00"
+   "ok": null,
+   "skip": true,
+   "detail": "真实数据快照未提供"
   },
   {
    "check": "B2 反解积分时间与文件头一致",
-   "ok": true,
-   "detail": "spectrum_202 T=1.3422s vs 声明1.3422s; spectrum_200 T=0.3356s vs 声明0.3355s"
+   "ok": null,
+   "skip": true,
+   "detail": "真实数据快照未提供"
   },
   {
    "check": "C1 时间轴不误报 σ 偏小",
-   "ok": true,
-   "detail": "verdict=unknown ratio=None"
+   "ok": null,
+   "skip": true,
+   "detail": "真实数据快照未提供"
   },
   {
    "check": "C2 点数不足不报",
+   "ok": null,
+   "skip": true,
+   "detail": "真实数据快照未提供"
+  },
+  {
+   "check": "D1 峰表噪声过滤",
+   "ok": null,
+   "skip": true,
+   "detail": "对照工作簿未提供：D:\\Dev\\Projects\\_tmp_peak\\新旧Al靶光谱对比1_原始备份_20261112.xlsx"
+  },
+  {
+   "check": "Z1 零计数点 σ 记为未知（不是 0）并逐点登记",
    "ok": true,
-   "detail": "verdict=unknown"
+   "detail": "sigma@zero=[None, None, None] censored=10 origin=poisson"
+  },
+  {
+   "check": "Z2 σ 未知且邻域零噪声的尖峰必须拒绝",
+   "ok": true,
+   "detail": "对照出峰=True 未知后出峰=False codes=PEAKS_FOUND,PEAK_SIGMA_UNKNOWN"
+  },
+  {
+   "check": "Z2b σ 未知点若凭邻域经验噪声出峰，来源须标 local/empirical",
+   "ok": true,
+   "detail": "仍出峰=True source=local origin=empirical"
+  },
+  {
+   "check": "Z3 积分窗口含 σ 未知点 → 汇总 σ 未知",
+   "ok": true,
+   "detail": "对照 σ=226.872899 未知点 σ=None"
+  },
+  {
+   "check": "Z4 低计数区间为精确 Garwood，不适用与不可用分别明说",
+   "ok": true,
+   "detail": "N=0:OK N=1:OK 无scipy:UNAVAILABLE 不适用:NOT_APPLICABLE,NOT_APPLICABLE,NOT_APPLICABLE"
+  },
+  {
+   "check": "Z5 暗谱零计数点 → 合成 σ 未知（不只取样品一侧）",
+   "ok": true,
+   "detail": "unknown=12 complete=False 已知点合成误差=0.0e+00"
+  },
+  {
+   "check": "Z6 拟合窗口含 σ 未知点 → 仅形状估计、定量不确定度未知",
+   "ok": true,
+   "detail": "对照 status=ok 未知后 status=unquantified u=[None, None]"
+  },
+  {
+   "check": "Z7 矩量窗口含 σ 未知点 → 面积 σ 未知",
+   "ok": true,
+   "detail": "对照 area_u=106.8108725739098 未知后 area_u=None status=incomplete"
+  },
+  {
+   "check": "Z8 全零 σ 列按未知处理（不放行峰、不给精确汇总）",
+   "ok": true,
+   "detail": "诊断=True 越权峰=0 积分σ=None 基线σ=None"
+  },
+  {
+   "check": "Z9 负/非整数/缺失计数分别记状态，σ 一律未知",
+   "ok": true,
+   "detail": "σ=['ok', 'None', 'None', 'None', 'None', 'ok'] status=['known', 'negative', 'non_integer', 'missing', 'zero', 'known'] 诊断=True"
   }
  ],
  "metrics": {

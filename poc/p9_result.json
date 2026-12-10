@@ -189,34 +189,12 @@
    "detail": 3
   },
   {
-   "name": "G1 真实表出 8 条谱",
-   "ok": true,
-   "detail": 8
-  },
-  {
-   "name": "G2 每条 1001 点",
-   "ok": true,
-   "detail": ""
-  },
-  {
-   "name": "G3 轴 350–450 nm、步长 0.1",
-   "ok": true,
-   "detail": "350.0..450.0"
-  },
-  {
-   "name": "G4 列名原样保留（含中文重测后缀）",
-   "ok": true,
-   "detail": [
-    "1",
-    "2",
-    "3_1",
-    "3_2",
-    "3_3",
-    "3_0",
-    "3_2重测",
-    "3_2重测2"
-   ]
+   "name": "G1 真实表未找到（跳过）",
+   "ok": null,
+   "skip": true,
+   "detail": "D:\\Dev\\Projects\\spectra-platform\\_work_realdata\\in\\波长测定数据汇总.xlsx"
   }
  ],
- "all_passed": true
+ "all_passed": true,
+ "skipped": 1
 }

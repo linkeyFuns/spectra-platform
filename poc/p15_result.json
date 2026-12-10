@@ -1,7 +1,7 @@
 {
  "all_passed": true,
- "total": 31,
- "passed": 31,
+ "total": 27,
+ "passed": 27,
  "checks": [
   {
    "name": "A1 L1 在 500 nm 附近只找到一条峰",
@@ -139,31 +139,9 @@
    "detail": "找到\"矩量法/不假设峰形\"字样"
   },
   {
-   "name": "E1 真实谱建峰结果",
+   "name": "E 组跳过",
    "ok": true,
-   "detail": "对象 519，峰 4632（moments 4632），给面积 345，给 FWHM 120",
-   "record_only": true
-  },
-  {
-   "name": "E2 真实谱上有峰拿到面积",
-   "ok": true,
-   "detail": "345/4632 = 7%"
-  },
-  {
-   "name": "E3 质心落在自身积分窗口内",
-   "ok": true,
-   "detail": "越界 0 条"
-  },
-  {
-   "name": "E3b 质心偏离超过 1×FWHM 的峰（不对称或双线）",
-   "ok": true,
-   "detail": "0/120 条",
-   "record_only": true
-  },
-  {
-   "name": "E4 左右半宽比失衡（>2 或 <0.5）的峰",
-   "ok": true,
-   "detail": "37 条（双线或扫描拖尾；这些峰的 FWHM 不是单一物理宽度）",
+   "detail": "真实数据快照未提供（跳过 ≠ 通过）",
    "record_only": true
   }
  ]

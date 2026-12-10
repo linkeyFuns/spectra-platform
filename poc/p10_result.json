@@ -1,7 +1,8 @@
 {
  "all_passed": true,
- "total": 43,
- "passed": 43,
+ "total": 39,
+ "passed": 39,
+ "skipped": 4,
  "checks": [
   {
    "name": "A1 gaussian 面积对数值积分",
@@ -199,24 +200,28 @@
    "detail": "resid_rms=18.289656"
   },
   {
-   "name": "F1 真实表 8 条谱全部处理成功",
-   "ok": true,
-   "detail": "ok=8 failed=0"
+   "name": "F1 真实数据不在，跳过",
+   "ok": null,
+   "skip": true,
+   "detail": "SKIP"
   },
   {
-   "name": "F2 每条谱都产出 fit.csv",
-   "ok": true,
-   "detail": "8 个"
+   "name": "F2 真实数据不在，跳过",
+   "ok": null,
+   "skip": true,
+   "detail": "SKIP"
   },
   {
-   "name": "F3 0.1 nm 步长下多数峰宽度不可定",
-   "ok": true,
-   "detail": "欠采样=296 可用=19"
+   "name": "F3 真实数据不在，跳过",
+   "ok": null,
+   "skip": true,
+   "detail": "SKIP"
   },
   {
-   "name": "F4 报告里真的渲染出拟合表",
-   "ok": true,
-   "detail": ""
+   "name": "F4 真实数据不在，跳过",
+   "ok": null,
+   "skip": true,
+   "detail": "SKIP"
   }
  ]
 }
