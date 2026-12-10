@@ -18,6 +18,7 @@
 
 只用标准库 + 平台自身；复算式写在验收脚本里，与被测代码无关。
 """
+import copy
 import json
 import math
 import os
@@ -36,7 +37,8 @@ from spectra_core.operators.contract import OperatorError            # noqa: E40
 from spectra_core.registry import Registry                           # noqa: E402
 from spectra_core.uncertainty import (SEM_EMPIRICAL, SEM_NONE,       # noqa: E402
                                       SEM_POISSON, audit, count_likeness,
-                                      dwell_from, empirical_sigma)
+                                      dwell_from, empirical_sigma,
+                                      poisson_interval)
 
 # 真实数据判据（A4/B/C 组）需要现场快照；定位口径见 poc/_realdata.py。
 SNAP, HAVE_SNAP = _resolve(PLATFORM)
@@ -231,6 +233,204 @@ def main():
     else:
         # 这份对照工作簿也不在仓库里；缺了就明说，不让 D1 静默消失。
         skip('D1 峰表噪声过滤', '对照工作簿未提供：%s' % xlsx)
+
+    # ---------- Z 组：零计数与未知 σ 不得被当成"已确定" ----------
+    from spectra_core.operators.peaks import FindPeaks                  # noqa: E402
+
+    # Z1 零计数点：σ 必须是未知（None），不是 0；并逐点登记状态与删失点数
+    pz = os.path.join(tmp, 'zero_counts.csv')
+    zrows = []
+    for i in range(200):
+        cnt = 0 if i % 20 == 0 else 400
+        zrows.append((float(cnt), cnt))
+    write_series(pz, zrows)
+    oz, _ = pipe.import_file(pz)
+    mz = oz.measures[0]
+    zidx = [i for i, (_v, n) in enumerate(zrows) if n == 0]
+    zdet = (oz.extensions.get('sigma_detail') or {}).get(mz.name) or {}
+    zst = zdet.get('status') or []
+    add('Z1 零计数点 σ 记为未知（不是 0）并逐点登记',
+        mz.sigma is not None and len(mz.sigma) == len(zrows)
+        and all(mz.sigma[i] is None for i in zidx)
+        and all(mz.sigma[i] is not None and mz.sigma[i] > 0
+                for i in range(len(zrows)) if i not in zidx)
+        and zdet.get('censored') == len(zidx)
+        and all(zst[i] == 'zero' for i in zidx),
+        'sigma@zero=%r censored=%s origin=%s' % (
+            [mz.sigma[i] for i in zidx][:3], zdet.get('censored'),
+            oz.quality.sigma_origin))
+
+    # Z2 σ 未知且邻域零噪声（平段上的孤立尖峰）→ 必须拒绝，不许当"无限显著"
+    pf = os.path.join(tmp, 'flat_spike.csv')
+    frows = [(100.0, 100)] * 100 + [(500.0, 500)] + [(100.0, 100)] * 99
+    write_series(pf, frows)
+    of_ctl, _ = pipe.import_file(pf)
+    ctl_pk = FindPeaks().apply(of_ctl, k_sigma=3.0).extensions.get('peaks') or []
+    # 同路径重复导入会复用同一对象实例：要改 σ 就必须先深拷贝，否则会污染
+    # 后面判据用的同一份对象。
+    of = copy.deepcopy(pipe.import_file(pf)[0])
+    of.measures[0].sigma[100] = None
+    resf = FindPeaks().apply(of, k_sigma=3.0)
+    fpk = resf.extensions.get('peaks') or []
+    fcodes = sorted({d.get('code') for d in (resf.diagnostics or [])})
+    add('Z2 σ 未知且邻域零噪声的尖峰必须拒绝',
+        any(p['index'] == 100 for p in ctl_pk)
+        and all(p['index'] != 100 for p in fpk)
+        and 'PEAK_SIGMA_UNKNOWN' in fcodes,
+        '对照出峰=%s 未知后出峰=%s codes=%s' % (
+            any(p['index'] == 100 for p in ctl_pk),
+            any(p['index'] == 100 for p in fpk), ','.join(fcodes)))
+
+    # Z2b σ 未知但邻域能估出噪声时：若仍出峰，来源必须标 local/empirical
+    ob, _ = pipe.import_file(p1)
+    base_pk = FindPeaks().apply(ob, k_sigma=3.0).extensions.get('peaks') or []
+    top = max(base_pk, key=lambda p: p['net']) if base_pk else None
+    ok_z2b, det_z2b = False, '对照没有出峰，判据不成立'
+    if top:
+        ob2 = copy.deepcopy(pipe.import_file(p1)[0])
+        ob2.measures[0].sigma[top['index']] = None
+        hit = [p for p in (FindPeaks().apply(ob2, k_sigma=3.0)
+                           .extensions.get('peaks') or [])
+               if p['index'] == top['index']]
+        ok_z2b = (not hit) or (
+            hit[0].get('sigma_source') == 'local'
+            and hit[0].get('sigma_origin') == SEM_EMPIRICAL
+            and (hit[0].get('sigma') or 0) > 0)
+        det_z2b = '仍出峰=%s source=%s origin=%s' % (
+            bool(hit), hit[0].get('sigma_source') if hit else None,
+            hit[0].get('sigma_origin') if hit else None)
+    add('Z2b σ 未知点若凭邻域经验噪声出峰，来源须标 local/empirical',
+        ok_z2b, det_z2b)
+
+    # Z3 积分窗口含 σ 未知点 → 汇总 σ 未知（不得跳过未知点后给一个"精确"值）
+    integ = reg['peaks.integrate']
+    oi, _ = pipe.import_file(p1)
+    ctl_row = integ.apply(oi, lo=455.0, hi=465.0).extensions['integration']['rows'][0]
+    oi2 = copy.deepcopy(pipe.import_file(p1)[0])
+    imax = max(range(len(oi2.measures[0].values)),
+               key=lambda i: oi2.measures[0].values[i] or 0)
+    oi2.measures[0].sigma[imax] = None
+    unk_row = integ.apply(oi2, lo=455.0,
+                          hi=465.0).extensions['integration']['rows'][0]
+    add('Z3 积分窗口含 σ 未知点 → 汇总 σ 未知',
+        ctl_row[u'σ'] is not None and ctl_row[u'σ'] > 0
+        and unk_row[u'σ'] is None and unk_row[u'积分强度'] is not None,
+        '对照 σ=%s 未知点 σ=%s' % (ctl_row[u'σ'], unk_row[u'σ']))
+
+    # Z4 低计数区间：精确 Garwood；负/非整数/缺失不适用；scipy 缺失时明说不可用
+    try:
+        import scipy                                            # noqa: F401
+        have_scipy = True
+    except ImportError:
+        have_scipy = False
+    want = 'OK' if have_scipy else 'UNAVAILABLE'
+    i0, i1 = poisson_interval(0), poisson_interval(1)
+    i0d = poisson_interval(0, dwell=0.5)
+    inap = [poisson_interval(-3), poisson_interval(2.5), poisson_interval(None)]
+    ok_z4 = (i0['status'] == want and i1['status'] == want
+             and all(x['status'] == 'NOT_APPLICABLE' for x in inap))
+    if have_scipy:
+        ok_z4 = ok_z4 and (i0['counts_lower'] == 0.0 and i0['counts_upper'] > 0
+                           and i1['counts_lower'] > 0
+                           and i1['counts_upper'] > i1['counts_lower']
+                           and i0d.get('unit') == 'rate'
+                           and (i0d.get('upper') or 0) > 0)
+    import unittest.mock as _mock                                 # noqa: E402
+    with _mock.patch.dict(sys.modules, {'scipy.stats': None}):
+        i0n = poisson_interval(0)
+    add('Z4 低计数区间为精确 Garwood，不适用与不可用分别明说',
+        ok_z4 and i0n['status'] == 'UNAVAILABLE',
+        'N=0:%s N=1:%s 无scipy:%s 不适用:%s' % (
+            i0['status'], i1['status'], i0n['status'],
+            ','.join(x['status'] for x in inap)))
+
+    # Z5 暗谱一侧缺 σ（零计数）→ 该点合成 σ 未知，不许只取样品一侧
+    od = copy.deepcopy(pipe.import_file(p1)[0])
+    ax0, me0 = od.axes[0], od.measures[0]
+    dvals = [0 if i % 50 == 0 else 40 for i in range(len(ax0.values))]
+    od.extensions['dark'] = {
+        'schema_version': '1',
+        'source_path': os.path.join(tmp, 'synthetic.dark.csv'),
+        'source_sha256': '0' * 64, 'object_id': 'dark-synthetic',
+        'fidelity': 'F0', 'rule': 'synthetic',
+        'axis_name': ax0.name, 'axis_quantity': ax0.quantity,
+        'axis_unit': ax0.unit, 'axis_values': list(ax0.values),
+        'measure': me0.name, 'unit': me0.unit, 'values': dvals,
+        'sigma': None, 'sigma_origin': 'none', 'dwell_s': None}
+    resd = reg['clean.dark_subtract'].apply(od)
+    summ = resd.extensions['dark_subtraction']
+    dsig = resd.measures[0].sigma
+    dz = [i for i, v in enumerate(dvals) if v == 0]
+    okd = [i for i, v in enumerate(dvals) if v > 0]
+    add('Z5 暗谱零计数点 → 合成 σ 未知（不只取样品一侧）',
+        summ['sigma_source'] == 'poisson_from_dark'
+        and summ['sigma_complete'] is False
+        and summ['sigma_unknown_points'] == len(dz)
+        and all(dsig[i] is None for i in dz)
+        and all(dsig[i] is not None
+                and abs(dsig[i] - math.hypot(me0.sigma[i],
+                                             math.sqrt(40.0))) < 1e-9
+                for i in okd),
+        'unknown=%s complete=%s 已知点合成误差=%.1e' % (
+            summ['sigma_unknown_points'], summ['sigma_complete'],
+            max(abs(dsig[i] - math.hypot(me0.sigma[i], math.sqrt(40.0)))
+                for i in okd)))
+
+    # Z6 拟合窗口内有 σ 未知点 → 只给未加权形状估计，定量不确定度标未知
+    def _peak_index(o):
+        v = o.measures[0].values
+        return max(range(len(v)), key=lambda i: v[i] or 0)
+
+    oz6 = copy.deepcopy(pipe.import_file(p1)[0])
+    i6 = _peak_index(oz6)
+    oz6.measures[0].sigma[i6] = None
+    fits6 = (reg['peaks.fit'].apply(FindPeaks().apply(oz6, k_sigma=3.0),
+                                    model='gaussian')
+             .extensions.get('fits') or [])
+    ctl6 = (reg['peaks.fit'].apply(
+        FindPeaks().apply(copy.deepcopy(pipe.import_file(p1)[0]), k_sigma=3.0),
+        model='gaussian').extensions.get('fits') or [])
+    r6 = min(fits6, key=lambda r: abs((r.get('center') or 0.0) - 460.0)) \
+        if fits6 else None
+    c6 = min(ctl6, key=lambda r: abs((r.get('center') or 0.0) - 460.0)) \
+        if ctl6 else None
+    add('Z6 拟合窗口含 σ 未知点 → 仅形状估计、定量不确定度未知',
+        r6 is not None and c6 is not None
+        and c6.get('usable_for_quantification') is True
+        and r6.get('status') == 'unquantified'
+        and r6.get('usable') is False
+        and r6.get('usable_for_quantification') is False
+        and all(r6.get(k) is None
+                for k in ('center_u', 'height_u', 'fwhm_u', 'area_u')),
+        '对照 status=%s 未知后 status=%s u=%s' % (
+            c6.get('status') if c6 else None,
+            r6.get('status') if r6 else None,
+            [r6.get(k) for k in ('center_u', 'area_u')] if r6 else None))
+
+    # Z7 矩量窗口内有 σ 未知点 → 面积不确定度未知（不跳过未知点）
+    om = copy.deepcopy(pipe.import_file(p1)[0])
+    im = _peak_index(om)
+    om.measures[0].sigma[im] = None
+    # 合成峰的宽度只有 0.45 nm、步长 0.5 nm：默认 0.8 nm 窗口会被判 too_narrow，
+    # 窗口放到 2 nm 才有可比的对照（对照必须先成立，判据才有意义）。
+    mom_u = reg['peaks.moments'].apply(FindPeaks().apply(om, k_sigma=3.0),
+                                      window_nm=2.0)
+    mom_c = reg['peaks.moments'].apply(
+        FindPeaks().apply(copy.deepcopy(pipe.import_file(p1)[0]), k_sigma=3.0),
+        window_nm=2.0)
+    pu = [p for p in (mom_u.extensions.get('peaks') or [])
+          if p.get('index') == im]
+    pc = [p for p in (mom_c.extensions.get('peaks') or [])
+          if p.get('index') == im]
+    add('Z7 矩量窗口含 σ 未知点 → 面积 σ 未知',
+        bool(pu) and bool(pc)
+        and pc[0].get('area_u') is not None
+        and pu[0].get('area_u') is None
+        and pu[0].get('mom_sigma_status') == 'incomplete',
+        '对照 area_u=%s 未知后 area_u=%s status=%s' % (
+            pc[0].get('area_u') if pc else None,
+            pu[0].get('area_u') if pu else None,
+            pu[0].get('mom_sigma_status') if pu else None))
 
     # ---------- 汇总 ----------
     # 跳过项不进 all_passed：跳过不是通过，也不算失败。

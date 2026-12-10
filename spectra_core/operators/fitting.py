@@ -46,6 +46,7 @@ STATUS_ZH = {
     'poor_fit': u'模型不符',
     'structure': u'残差有结构',
     'no_data': u'无数据',
+    'unquantified': u'无有效σ（仅形状）',
 }
 
 # 数值可用的状态。其余状态即使 rec 里带了 fwhm/area（拟合跑完了、数算出来了），
@@ -55,18 +56,20 @@ STATUS_ZH = {
 USABLE_STATUS = ('ok', 'sigma_loose')
 
 
-def _sigma_window(sig, lo, hi, default=None):
-    """取窗口内 σ，并把空值/0 换成该段中位数；返回 (数组, 是否算过绝对 σ)。"""
+def _sigma_window(sig, lo, hi):
+    """窗口内 σ；返回 (数组, 是否绝对 σ, 是否逐点完整)。
+
+    只要窗口里有一点 σ 未知（None / 0 / 负），就不能做绝对加权：把未知点
+    换成中位数等于替它编一个不确定度。这类窗口整体按未加权拟合处理，参数
+    只当形状估计，协方差与定量不确定度一律标未知。
+    """
     seg = sig[lo:hi] if sig else None
     if not seg:
-        return np.ones(hi - lo), False
-    vals = [v for v in seg if v]
-    if not vals:
-        return np.ones(hi - lo), False
-    med = statistics.median(vals)
-    out = np.array([float(v) if v else med for v in seg], dtype=float)
-    out[out <= 0] = med
-    return out, True
+        return np.ones(hi - lo), False, False
+    vals = [v for v in seg if v and v > 0]
+    if len(vals) != len(seg):
+        return np.ones(hi - lo), False, False
+    return np.asarray([float(v) for v in seg], dtype=float), True, True
 
 
 def local_base(y, i, half_span_steps=50):
@@ -276,6 +279,7 @@ class FitPeaks(Operator):
         lam_obs = x[i]
         rec = {'measure': me.name, 'index': i, 'lam_obs': round(lam_obs, 6),
                'model': model, 'status': 'ok', 'usable': False,
+               'usable_for_quantification': False,
                'center': None, 'center_u': None, 'height': None,
                'height_u': None, 'fwhm': None, 'fwhm_u': None,
                'area': None, 'area_u': None, 'chi2_red': None,
@@ -354,7 +358,7 @@ class FitPeaks(Operator):
         xw = np.asarray(x[lo:hi], dtype=float)
         yw = np.asarray([np.nan if v is None else v for v in y[lo:hi]],
                         dtype=float)
-        sig_w, absolute = _sigma_window(me.sigma, lo, hi)
+        sig_w, absolute, _sigma_complete = _sigma_window(me.sigma, lo, hi)
         x0 = lam_obs                       # 相对化基准：让斜率项量纲可比
         t = xw - x0
         ok = np.isfinite(yw)
@@ -483,11 +487,24 @@ class FitPeaks(Operator):
             'area_u': _r(F.propagate(lambda q: F.area_of(model, q), p, cov)),
             'base_residual': round(p[-2], 6),
             'usable': rec['status'] in ('ok', 'sigma_loose'),
+            'usable_for_quantification': (rec['status'] in ('ok', 'sigma_loose')
+                                          and absolute),
             # 提图要用：参数相对 x_ref（不是绝对波长），所以两者必须成对存，
             # 单存一个就会让画出来的曲线整体平移——图上看着还挺像。
             'x_ref': round(x0, 9),
             'params': [float(v) for v in p],
         })
+        if not absolute:
+            # 没有逐点有效的 σ：残差缩放出来的"不确定度"只反映形状拟合的自由度，
+            # 不能当定量不确定度用。一律置空，参数保留为形状估计。
+            rec['status'] = 'unquantified'
+            rec['usable'] = False
+            rec['usable_for_quantification'] = False
+            rec['note'] = (u'窗口内没有逐点有效的 σ（缺失或零计数）：只给未加权'
+                           u'形状估计，协方差与定量不确定度标未知')
+            for k in ('center_u', 'height_u', 'fwhm_u', 'area_u'):
+                rec[k] = None
+            return rec
         # 峰表是按 y[i] ≥ kσ 筛的，但**谱没扣基线时 y[i] 是绝对值**——400 cps
         # 的基线上 σ≈20，任何局部涨落都能过 3σ。这样的"峰"照样能拟合收敛、
         # χ² 照样过关（对纯泊松噪声拟合高斯，χ² 天生≈1），于是噪声变成一条
@@ -592,9 +609,10 @@ class FitPeaks(Operator):
         untested = sum(1 for r in fits if r.get('residual_rms') is not None)
         if untested:
             out.diag('FIT_NO_SIGMA', 'maintenance', 'fits', 'n=%d' % untested,
-                     u'%d 条峰已完成拟合，但所在曲线没有不确定度：参数照常给出，'
-                     u'而**模型是否合适无法检验**（χ² 在无 σ 时按定义恒为 1，'
-                     u'那不是拟合好，是检验不成立）' % untested,
+                     u'%d 条峰已完成拟合，但所在曲线没有逐点有效的 σ（缺失或零'
+                     u'计数）：参数只作为**未加权形状估计**给出，协方差与定量'
+                     u'不确定度标未知，且**模型是否合适无法检验**（χ² 在无 σ 时'
+                     u'按定义恒为 1，那不是拟合好，是检验不成立）' % untested,
                      u'补一列 σ（计数按泊松、已有重复测量按实测），'
                      u'才能判断峰形选得对不对')
 

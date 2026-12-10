@@ -73,10 +73,14 @@ def render(obj, out_path, title='', xlabel=None, ylabel=None,
         xs = _split(x, cuts, float('nan'))
         for m in picks:
             if m.sigma and sigma_band:
-                lo = _split([v - s for v, s in zip(m.values, m.sigma)], cuts,
-                            float('nan'))
-                hi = _split([v + s for v, s in zip(m.values, m.sigma)], cuts,
-                            float('nan'))
+                # σ 未知的点（零计数/缺失）不画误差带：画成 0 宽等于宣称"这里
+                # 没有误差"，画成别的宽度就是编造。留空即可。
+                pairs = list(zip(m.values, m.sigma))
+                nan = float('nan')
+                lo = _split([(v - s) if (v is not None and s is not None) else nan
+                             for v, s in pairs], cuts, nan)
+                hi = _split([(v + s) if (v is not None and s is not None) else nan
+                             for v, s in pairs], cuts, nan)
                 ax.fill_between(xs, lo, hi, color='0.6',
                                 alpha=st['band_alpha'], linewidth=0)
             ax.plot(xs, _split(m.values, cuts), linewidth=st['line_width'],

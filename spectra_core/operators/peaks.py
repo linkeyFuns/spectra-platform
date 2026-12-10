@@ -67,7 +67,7 @@ class FindPeaks(Operator):
         ax = obj.axes[0]
         step = _axis_step(ax)
         n_half = max(2, int(round(noise_window_nm / step / 2))) if step else 3
-        peaks = []
+        peaks, unknown = [], []
         for mi, me in enumerate(obj.measures):
             y = me.values
             # σ 整列估计一次即可；逐点重复算同一个移动窗口纯属浪费
@@ -91,9 +91,18 @@ class FindPeaks(Operator):
                     continue
                 if y[i] <= 0:
                     continue
-                sig = sig_col[i] if sig_col[i] else local_sigma(y, i, n_half)
-                if sig and y[i] < k_sigma * sig:
+                from_col = bool(sig_col[i])
+                sig = sig_col[i] if from_col else local_sigma(y, i, n_half)
+                if not sig or sig <= 0:
+                    # σ 未知（零计数）或局部噪声为 0：显著性无从判断。
+                    # 旧实现把 0 当"无噪声"直接放行，等于任何正强度都无限显著。
+                    unknown.append((me.name, round(ax.values[i], 4)))
                     continue
+                if y[i] < k_sigma * sig:
+                    continue
+                # 该点的 σ 来自邻域经验估计时，来源必须报 empirical：
+                # 把经验噪声挂在泊松/原生名下，等于给峰表换了一个假口径。
+                p_origin = origin if from_col else SEM_EMPIRICAL
                 # 局部极大去肩：极近的次峰被强峰吞掉
                 cut = flat_cut * y[i]
                 lo, hi = i, i
@@ -111,7 +120,8 @@ class FindPeaks(Operator):
                 peaks.append({
                     'measure': me.name, 'index': i,
                     'lam': round(ax.values[i], 4),
-                    'net': y[i], 'sigma': sig, 'sigma_origin': origin,
+                    'net': y[i], 'sigma': sig, 'sigma_origin': p_origin,
+                    'sigma_source': 'column' if from_col else 'local',
                     'snr': (y[i] / sig) if sig else None,
                     'pos_u': round(step / 2.0, 4),
                     'n_top': len(top),
@@ -134,6 +144,13 @@ class FindPeaks(Operator):
             'min_separation_nm': min_separation_nm,
             'flat_cut': flat_cut, 'flat_nmin': flat_nmin,
             'flat_spread_max': flat_spread_max}
+        if unknown:
+            out.diag('PEAK_SIGMA_UNKNOWN', 'maintenance', 'peaks',
+                     'n=%d' % len(unknown),
+                     u'%d 个局部极大所在点没有可用不确定度（零计数/未知 σ，或邻域'
+                     u'噪声为 0）：显著性无从判断，未列入峰表'
+                     % len(unknown),
+                     u'补 σ 列或积分时间；不要用"零噪声"放行峰')
         out.diag('PEAKS_FOUND', 'info', 'peaks', 'n=%d' % len(merged),
                  u'峰值表已生成（判据 %.1fσ，峰位不确定度=半步长 %.3f nm）'
                  % (k_sigma, step / 2.0))
@@ -310,7 +327,8 @@ class PeakMoments(Operator):
             c_i = min(range(len(net)), key=lambda j: abs(xwin[j] - c_top))
 
             sig = me.sigma[lo:hi] if me.sigma else None
-            sig_med = statistics.median([float(v) for v in sig if v]) if sig else 0.0
+            known = [float(v) for v in sig if v] if sig else []
+            sig_med = statistics.median(known) if known else 0.0
             # **峰区** = 从峰顶向两侧扩到净信号落到阈值以下，面积/质心/半高
             # 都只在这段上算，不整窗积分。阈值取 min(20% 峰高, 3σ)：
             # 强峰用 3σ（把整个翼包进来），弱峰用 20%（不把噪声当峰体）。
@@ -338,6 +356,10 @@ class PeakMoments(Operator):
                     w = step if 0 < a < len(seg) - 1 else 0.5 * step
                     var += (w * float(sig[a0 + a])) ** 2
                 area_u = math.sqrt(var)
+            elif sig:
+                # 窗口里只要有一点 σ 未知，汇总 σ 就是未知：跳过未知点再开方
+                # 会得到一个"看起来精确"的假不确定度。
+                p['mom_sigma_status'] = 'incomplete'
 
             xl, xr = _half_span(xseg, seg, half, c_i - a0)
             fwhm = (xr - xl) if (xl is not None and xr is not None) else None

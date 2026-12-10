@@ -67,8 +67,10 @@ def _area_and_sigma(x, y, sigma, idx, baseline):
     area = sum(c * y[i] for c, i in zip(coeff, idx))
     if sigma is None:
         return area, None, coeff
-    var = sum((c * sigma[i]) ** 2 for c, i in zip(coeff, idx)
-              if sigma[i] is not None)
+    if any(sigma[i] is None or sigma[i] <= 0 for i in idx):
+        # 未知点不能被跳过：跳过后剩下的方差会系统性偏小，σ 看着精确其实假。
+        return area, None, coeff
+    var = sum((c * sigma[i]) ** 2 for c, i in zip(coeff, idx))
     return area, var, coeff
 
 
@@ -146,6 +148,9 @@ class Integrate(Operator):
             if me.sigma is None:
                 notes.append(u'曲线 `%s` 无不确定度：积分强度可用，σ 留空（不编造）'
                              % me.name)
+            elif sig is None:
+                notes.append(u'曲线 `%s` 区间内有 σ 未知的点（零计数/缺失）：'
+                             u'积分强度可用，σ 留空（不跳过未知点）' % me.name)
 
         if not rows:
             raise OperatorError('NO_DATA', u'区间内没有可积分的点')

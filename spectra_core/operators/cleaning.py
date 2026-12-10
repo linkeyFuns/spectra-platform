@@ -228,7 +228,9 @@ class BaselineMedian(Operator):
                 if me.sigma:
                     # 本底的不确定度按泊松近似：sqrt(b / n_win)
                     sb = math.sqrt(max(b, 0.0) / max(width[i], 1))
-                    sig.append(math.hypot(me.sigma[i], sb))
+                    s_i = me.sigma[i] if i < len(me.sigma) else None
+                    # 样品侧 σ 未知（零计数）时合成 σ 也未知，不能只留本底那一项
+                    sig.append(math.hypot(s_i, sb) if s_i is not None else None)
             m = Measure(name=me.name, quantity=me.quantity, unit=me.unit,
                         values=net, sigma=sig or None,
                         sigma_origin=me.sigma_origin if sig else 'none',
@@ -938,6 +940,7 @@ def _interp_linear(xd, yd, xs, tol):
 
     暗谱是平滑曲线，插值误差远小于相减本身的意义；但**外推**是另一回事：
     窗外没有暗谱数据，凭空延伸等于编造。出界的点一律返回 None 由调用方拒绝。
+    邻点本身未知（缺测，或 σ 未知）时同样返回 None：两个未知数插不出一个已知数。
     """
     out, n = [], len(xd)
     for x in xs:
@@ -950,8 +953,9 @@ def _interp_linear(xd, yd, xs, tol):
             out.append(yd[-1] if abs(xd[-1] - x) <= tol else None)
         else:
             x0, x1 = xd[i - 1], xd[i]
-            out.append(None if x1 == x0
-                       else yd[i - 1] + (yd[i] - yd[i - 1]) * (x - x0) / (x1 - x0))
+            a, b = yd[i - 1], yd[i]
+            out.append(None if (x1 == x0 or a is None or b is None)
+                       else a + (b - a) * (x - x0) / (x1 - x0))
     return out
 
 
@@ -1058,12 +1062,21 @@ class DarkSubtract(Operator):
         if dsigma is None:
             is_count, _frac = count_likeness(dvals)
             if is_count:
-                dsigma = [math.sqrt(v) if v is not None and v > 0 else 0.0
+                # 零计数点给 None（未知），不是 0：暗谱那一侧没有信息。
+                dsigma = [math.sqrt(v) if v is not None and v > 0 else None
                           for v in dvals]
                 sigma_note = 'poisson_from_dark'
         if state != 'exact' and resample:
             dvals = _interp_linear(xd, dvals, xs, tol)
             if any(v is None for v in dvals):
+                inside = (xs[0] >= xd[0] - tol and xs[-1] <= xd[-1] + tol)
+                if inside:
+                    raise OperatorError(
+                        'DARK_VALUE_MISSING',
+                        u'暗谱在样品范围内有缺测点：插值不能凭空补出暗计数',
+                        {'dark_range': [xd[0], xd[-1]],
+                         'sample_range': [xs[0], xs[-1]],
+                         'suggestion': u'换一份覆盖完整、无缺测的暗谱，或缩小样品范围'})
                 raise OperatorError(
                     'DARK_RANGE_SHORT',
                     u'暗谱覆盖 %s–%s，样品覆盖 %s–%s：超出暗谱范围的部分不能外推'
@@ -1104,19 +1117,24 @@ class DarkSubtract(Operator):
         for a in obj.axes:
             out.axes.append(Axis(**{**a.__dict__, 'values': list(a.values)}))
 
-        n_sigma_full = 0
+        n_sigma_full, n_points = 0, 0
         for me in obj.measures:
             net, sig = [], []
             for i, v in enumerate(me.values):
                 net.append(v - scale * dvals[i])
-                if me.sigma and dsigma and dsigma[i] is not None:
-                    sig.append(math.hypot(me.sigma[i], scale * dsigma[i]))
+                n_points += 1
+                s_i = me.sigma[i] if me.sigma and i < len(me.sigma) else None
+                d_i = dsigma[i] if dsigma and i < len(dsigma) else None
+                if s_i is not None and s_i > 0 and d_i is not None and d_i > 0:
+                    sig.append(math.hypot(s_i, scale * d_i))
                     n_sigma_full += 1
-            complete = bool(me.sigma) and len(sig) == len(net)
+                else:
+                    # 任一侧未知 → 该点合成 σ 未知。只取另一侧会系统性偏小，
+                    # 把"缺一侧"写成"误差很小"，显著性就被凭空抬高。
+                    sig.append(None)
             out.measures.append(Measure(
                 name=me.name, quantity=me.quantity, unit=me.unit,
-                values=net, sigma=(sig if complete else
-                                   (list(me.sigma) if me.sigma else None)),
+                values=net, sigma=(sig if (me.sigma or dsigma) else None),
                 sigma_origin=(me.sigma_origin if me.sigma else 'none'),
                 missing_semantics=dict(me.missing_semantics)))
 
@@ -1140,7 +1158,9 @@ class DarkSubtract(Operator):
             'dwell_ratio': (round(ratio, 6) if ratio else None),
             'unit_class': uclass,
             'sigma_source': sigma_note,
-            'sigma_complete': n_sigma_full > 0,
+            'sigma_complete': n_points > 0 and n_sigma_full == n_points,
+            'sigma_unknown_points': n_points - n_sigma_full,
+            'correlation': 'independent_assumed',
         }
         out.extensions['dark_subtraction'] = summary
         out.extensions.pop('dark', None)      # 逐点数组不留在对象上
@@ -1163,8 +1183,8 @@ class DarkSubtract(Operator):
         if missing_sides:
             out.diag('DARK_SIGMA_INCOMPLETE', 'maintenance', 'sigma',
                      '、'.join(missing_sides) + ' 无 σ',
-                     u'%s没有可用 σ：相减后的 σ 只含另一侧，偏小，'
-                     u'显著性会被高估' % u'、'.join(missing_sides),
+                     u'%s没有可用 σ：相减后这些点的 σ 标为未知（不只取另一侧，'
+                     u'那会把误差写小、显著性抬高）' % u'、'.join(missing_sides),
                      u'给缺失的一侧导出 cps_sigma 或 total_counts 列')
         if not s_dwell or not d_dwell:
             out.diag('DARK_DWELL_UNKNOWN', 'maintenance', 'acq', 'dwell=?',
@@ -1173,7 +1193,8 @@ class DarkSubtract(Operator):
                      u'导出时带上 total_counts 与 cps（平台据此反解时长）')
         _flag_over_subtraction(out)
 
-        if all(m.sigma for m in out.measures):
+        if all(m.sigma and all(s is not None and s > 0 for s in m.sigma)
+               for m in out.measures):
             out.quality.sigma_origin = obj.quality.sigma_origin
         return out
 
